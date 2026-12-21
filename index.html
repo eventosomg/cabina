@@ -861,6 +861,8 @@ function composeFinal(img,maxW){
 var PB={stream:null,shots:[],facing:'user',run:0,si:0,stripUrl:'',sheetUrl:'',dev:(function(){try{return localStorage.getItem('pbdev')||''}catch(e){return ''}})()};
 function pbSlot(i){return B.ev.pb.slots[Math.min(i,2)]}
 function pbAspect(i){var s=pbSlot(i);return (s.w*600)/(s.h*1800)}
+/* tamaño exacto del visor: misma proporcion que el cuadradito de la foto, sin recortes extra */
+function pbStageCss(i){var a=pbAspect(i);return 'aspect-ratio:'+a+';max-height:none;width:min(66vw,640px,calc(56vh*'+a+'))'}
 function pbBegin(){pbStopCam();PB.shots=[];PB.si=0;B.error='';B.step='pbcam';renderPB()}
 function pbStopCam(){PB.run++;if(PB.stream){PB.stream.getTracks().forEach(function(t){t.stop()});PB.stream=null}}
 function pbCrop(i,W){var a=pbAspect(i),c=mk(W,Math.round(W/a));drawCover(c.getContext('2d'),PB.shots[i],0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.88)}
@@ -879,7 +881,7 @@ function renderPB(){
   var h='',n=PB.shots.length;
   if(B.step==='pbcam'){
     h='<div class="pbwrap"><div class="pbhead" id="pbtit">Foto '+Math.min(n+1,3)+' de 3</div>'+
-      '<div class="pbrow"><div class="pbstage" id="pbstage" style="aspect-ratio:'+pbAspect(Math.min(n,2))+'"><video id="pbv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video><div class="pbov" id="pbov"></div><div class="pbflash" id="pbflash"></div></div>'+
+      '<div class="pbrow"><div class="pbstage" id="pbstage" style="'+pbStageCss(Math.min(n,2))+'"><video id="pbv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video><div class="pbov" id="pbov"></div><div class="pbflash" id="pbflash"></div></div>'+
       '<div class="pbth" id="pbth">'+pbThumbs()+'</div></div>'+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
       '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">📸 ¡Empezar!</button><select id="pbdev" style="display:none;width:auto;max-width:240px"></select><button class="btn ghost" id="pbflip">🔄 Cámara</button><button class="btn ghost" id="pbcancel">Cancelar</button></div></div>';
@@ -895,7 +897,7 @@ function renderPB(){
   }else if(B.step==='pbresult'){
     var s=B.saved;
     h='<div class="center" style="padding:16px"><h2>¡Quedó genial! 🎉</h2><img class="final" style="max-height:58vh;width:auto" src="'+PB.stripUrl+'" alt="Tu tira">'+
-      '<div class="row" style="justify-content:center;margin:18px 0">'+(s?(saveBtnHtml(s.imageId,'Guardar en Fotos')||'<a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar tira</a>')+(s.sheetId&&printOk()?'<a class="btn ghost" href="'+dlUrl(s.sheetId)+'" target="_top">🖨 Hoja para imprimir (2 tiras)</a>':''):'<button class="btn" disabled>Guardando… ⏳</button>')+'</div>'+
+      '<div class="row" style="justify-content:center;margin:18px 0">'+(s?(saveBtnHtml(s.imageId,'Guardar en Fotos')||'<a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar tira</a>'):'<button class="btn" disabled>Guardando… ⏳</button>')+'</div>'+
       (printOk()?'<div class="row" style="justify-content:center;align-items:center;margin:0 0 14px"><label class="muted" for="pbcop">Copias</label><select id="pbcop" style="width:auto">'+(function(){var o='',v=PB.copies||B.ev.pb.copies||1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return o})()+'</select><button class="btn" id="pbprint">🖨 Imprimir</button></div>':'')+
       (s&&B.mode==='kiosk'?'<div><div class="qr">'+qrSvg(s.url)+'</div><p class="muted" style="margin-top:8px">Escaneá para llevarte tu tira en el celular</p></div>':'')+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
@@ -963,7 +965,7 @@ function pbRun(){
     if(tok!==PB.run)return;
     var n=PB.shots.length;
     if(n>=3){pbStopCam();pbAiThenReview();return}
-    var tit=$('#pbtit'),st=$('#pbstage');if(tit)tit.textContent='Foto '+(n+1)+' de 3';if(st)st.style.aspectRatio=pbAspect(n);
+    var tit=$('#pbtit'),st=$('#pbstage');if(tit)tit.textContent='Foto '+(n+1)+' de 3';if(st)st.style.cssText=pbStageCss(n);
     var c=gap;
     (function tick(){
       if(tok!==PB.run)return;
