@@ -171,9 +171,9 @@ function apiR(tries,fn){
   });
 }
 /* el QR de descarga se arma al instante (el id se define aca) y la subida sigue en segundo plano */
-function beginResult(){B.pid=newPid();B.dlu=(BOOT.api||BOOT.base||'')+'?v=dl&ev='+BOOT.ev+'&id='+B.pid;B.saved=null;B.error=''}
+function beginResult(){B.pid=newPid();B.dlu=(BOOT.base||'')+'?v=dl&ev='+BOOT.ev+'&id='+B.pid;B.saved=null;B.error=''}
 function doSave(pl,stepName){
-  var pid=B.pid;pl.pid=pid;
+  var pid=B.pid;pl.pid=pid;if(BOOT.api)pl.base=BOOT.base;
   function paint(){if(B.pid===pid&&B.step===stepName){if(stepName==='pbresult')renderPB();else renderBooth()}}
   (function go(n){
     api('savePhoto',BOOT.ev,pl).then(function(s){if(B.pid===pid){B.saved=s;B.error=''}paint()}).catch(function(e){
@@ -1184,7 +1184,7 @@ function saveBtnHtml(fileId,label,cls){
 function hookSave(root,evId){
   Array.prototype.forEach.call(root.querySelectorAll('[data-save]'),function(b){
     var id=b.getAttribute('data-save'),label=b.getAttribute('data-label');
-    prepFile(evId,id).then(function(){b.disabled=false;b.textContent='📲 '+label}).catch(function(){b.remove()});
+    prepFile(evId,id).then(function(){b.disabled=false;b.textContent='📲 '+label}).catch(function(){b.remove();var fb=root.querySelector('.dlfb');if(fb)fb.style.display=''});
     b.onclick=function(){
       var f=fileReady[id];if(!f)return;
       navigator.share({files:[f]}).catch(function(e){if(e&&e.name!=='AbortError')toast('No se pudo abrir el menú. Mantené apretada la foto y elegí “Guardar imagen”.')});
@@ -1236,8 +1236,7 @@ function bootDl(){
     $app.innerHTML='<div class="center" style="padding:18px"><div class="brand" style="margin-bottom:12px">'+brandHtml(p.logo)+'</div><h2>'+esc(p.evName)+'</h2>'+
       (p.name?'<p>Dibujo de '+esc(p.name)+'</p>':'')+
       '<img class="final" src="'+thumbUrl(p.imageId,1400)+'" alt="Tu dibujo">'+
-      '<div class="row" style="justify-content:center;margin:18px 0"><a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar foto</a>'+
-      (p.sheetId?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja para imprimir</a>':'')+(p.videoId?'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">🎬 Descargar video</a>':'')+'</div>'+
+      '<div class="row" style="justify-content:center;margin:18px 0"><a class="btn dlfb"'+((IOS&&canShareFiles())?' style="display:none"':'')+' href="'+dlUrl(p.imageId)+'" target="_top">📲 Guardar en fotos</a>'+(p.videoId?'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">🎬 Descargar video</a>':'')+'</div>'+
       '<div class="row" style="justify-content:center;margin:0 0 18px">'+saveBtnHtml(p.imageId,'Guardar en Fotos')+(p.videoId?saveBtnHtml(p.videoId,'Guardar video en Fotos','ghost'):'')+'</div>'+
       (p.videoId?'<iframe src="https://drive.google.com/file/d/'+p.videoId+'/preview" style="width:min(92vw,420px);height:min(70vh,560px);border:0;border-radius:16px;background:#000" allow="autoplay"></iframe>':'')+
       '<p class="muted" style="margin-top:14px">También podés mantener apretada la foto y elegir “Agregar a Fotos”.</p></div>';
