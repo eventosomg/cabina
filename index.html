@@ -823,8 +823,8 @@ function renderAiCam(){
     $('#aigo').style.display='none';$('#aialb').style.display='none';$('#aicancel').style.display='none';
     (function tick(){
       if(t2!==PB.run)return;
-      if(n>0){ov.textContent=n;ov.classList.remove('pop');void ov.offsetWidth;ov.classList.add('pop');n--;setTimeout(tick,1000);return}
-      ov.textContent='';var fl=$('#aiflash');if(fl){fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on')}
+      if(n>0){ov.textContent=n;ov.classList.remove('pop');void ov.offsetWidth;ov.classList.add('pop');beepTick();n--;setTimeout(tick,1000);return}
+      beepShot();ov.textContent='';var fl=$('#aiflash');if(fl){fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on')}
       var w=v.videoWidth,h=v.videoHeight,sc=Math.min(1,1800/Math.max(w,h)),cv=mk(Math.round(w*sc),Math.round(h*sc));
       cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
       pbStopCam();
@@ -1045,9 +1045,9 @@ function pbRun(){
     (function tick(){
       if(tok!==PB.run)return;
       var ov=$('#pbov');if(!ov)return;
-      if(c>0){ov.className='pbov';void ov.offsetWidth;ov.className='pbov pop';ov.textContent=c;c--;setTimeout(tick,1000)}
+      if(c>0){ov.className='pbov';void ov.offsetWidth;ov.className='pbov pop';ov.textContent=c;beepTick();c--;setTimeout(tick,1000)}
       else{
-        ov.textContent='';
+        beepShot();ov.textContent='';
         var cv=pbSnap();
         if(!cv){B.error='No pude tomar la foto, probá de nuevo';pbStopCam();B.step='pbcam';renderPB();return}
         PB.shots.push(cv);
@@ -1097,6 +1097,22 @@ function prnNext(){
   PRN.busy=true;var j=PRN.q.shift();
   printNow(j[0],j[1],function(){setTimeout(function(){PRN.busy=false;prnNext()},8000)});
 }
+/* pantalla completa: boton flotante que aparece solo con la camara en vivo */
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function fsCan(){var d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)}
+function fsToggle(){try{if(fsEl()){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else{var d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen).call(d)}}catch(e){}}
+function fsSync(){
+  var live=!!(document.getElementById('pbstage')||document.getElementById('aistage')),b=document.getElementById('fsb');
+  if(!live||!fsCan()){if(b)b.remove();return}
+  if(!b){b=document.createElement('button');b.id='fsb';b.type='button';b.style.cssText='position:fixed;top:10px;right:10px;z-index:90;background:rgba(20,10,40,.78);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:10px 14px;font:600 15px system-ui,sans-serif;cursor:pointer';b.onclick=fsToggle;document.body.appendChild(b)}
+  var t=fsEl()?'✕ Salir de pantalla completa':'⛶ Pantalla completa';if(b.textContent!==t)b.textContent=t;
+}
+setInterval(fsSync,400);document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
+var BEEP={c:null};
+function beep(f,d,v){try{var A=window.AudioContext||window.webkitAudioContext;if(!A)return;if(!BEEP.c)BEEP.c=new A();var c=BEEP.c;if(c.state==='suspended')c.resume();var o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||0.35,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.02)}catch(e){}}
+function beepTick(){beep(880,0.16)}
+function beepShot(){beep(1320,0.14,0.45);setTimeout(function(){beep(1760,0.28,0.45)},130)}
+document.addEventListener('pointerdown',function(){try{if(BEEP.c&&BEEP.c.state==='suspended')BEEP.c.resume();else if(!BEEP.c)beep(20,0.01,0.0001)}catch(e){}},true);
 function prnAdj(){try{var c=JSON.parse(localStorage.getItem('omg_prn')||'null')||{};return {x:+c.x||0,y:+c.y||0}}catch(e){return {x:0,y:0}}}
 function prnTest(){
   var c=mk(1200,1800),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1200,1800);
@@ -1364,7 +1380,9 @@ function printPaneHtml(e){
     '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>'+
     '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1200 × 1800): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Ej.: si salen corridas a la izquierda, probá 8.</p>'+
     '<div class="grid g2"><div><label class="f">Horizontal (px)</label><input type="number" id="f_prnx" step="2" value="'+prnAdj().x+'"></div><div><label class="f">Vertical (px)</label><input type="number" id="f_prny" step="2" value="'+prnAdj().y+'"></div></div>'+
-    '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_prntest" type="button">🖨 Imprimir hoja de prueba</button></div></div>';
+    '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_prntest" type="button">🖨 Imprimir hoja de prueba</button>'+
+    '<a class="btn sm ghost" id="f_prnwin" href="ms-settings:printers" style="text-decoration:none">⚙️ Abrir impresoras de Windows</a></div>'+
+    '<p class="muted">El botón de impresoras abre “Impresoras y escáneres” de Windows (solo funciona en Windows; Chrome puede pedirte permiso para abrirlo). Ahí elegís la DS-RX1, la dejás como predeterminada y entrás a “Preferencias de impresión” para cambiar papel, calidad o brillo. Una página web no puede abrir las preferencias de una impresora en particular.</p></div>';
 }
 function pbDetect(im){
   var w=200,h=600,c=mk(w,h),x=c.getContext('2d');x.drawImage(im,0,0,w,h);
