@@ -244,6 +244,94 @@ function downscale(file,max,type,q){
     return c.toDataURL(type,q);
   });
 }
+/* ---------- Ajustes de imagen de la camara (por equipo): preview en vivo con filtro SVG y la misma curva al sacar la foto ---------- */
+var CFX={keys:['gn','br','ct','wb','bk','wh','sh','hl'],lab:{gn:'Ganancia (exposición)',br:'Brillo',ct:'Contraste',wb:'Balance de blancos',bk:'Negros',wh:'Blancos',sh:'Sombras',hl:'Luces (iluminación)'},
+  hint:{gn:'oscuro ↔ claro',br:'oscuro ↔ claro',ct:'suave ↔ fuerte',wb:'frío (azul) ↔ cálido (amarillo)',bk:'negros más profundos ↔ más levantados',wh:'blancos más apagados ↔ más brillantes',sh:'sombras más oscuras ↔ más abiertas',hl:'luces más bajas ↔ más altas'},
+  st:null,auto:{gn:0,br:0,ct:0,wb:0,bk:0,wh:0,sh:0,hl:0},cur:null,onTick:null};
+function cfxState(){
+  if(CFX.st)return CFX.st;var o=null;try{o=JSON.parse(localStorage.getItem('omg_camfx')||'null')}catch(e){}
+  var s={on:!!(o&&o.on),v:{},a:{}};CFX.keys.forEach(function(k){s.v[k]=(o&&o.v&&isFinite(o.v[k]))?+o.v[k]:0;s.a[k]=!!(o&&o.a&&o.a[k])});
+  CFX.st=s;return s;
+}
+function cfxSave(){try{localStorage.setItem('omg_camfx',JSON.stringify(cfxState()))}catch(e){}}
+function cfxEff(){
+  var s=cfxState();if(!s.on)return null;var e={},any=false;
+  CFX.keys.forEach(function(k){e[k]=s.a[k]?CFX.auto[k]:s.v[k];if(Math.abs(e[k])>=0.5)any=true});
+  return any?e:null;
+}
+function cfxSm(a,b,x){var t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+function cfxCurve(e,ch){
+  var out=new Float32Array(256),gm=Math.pow(2,e.gn/100),w=e.wb/100*0.25,mul=ch===0?1+w:(ch===2?1-w:1);
+  for(var i=0;i<256;i++){
+    var x=i/255*gm*mul;x+=e.br/100*0.25;
+    x=(x-0.5)*(1+e.ct/100*(e.ct>0?0.9:0.6))+0.5;
+    var c=Math.min(1,Math.max(0,x));
+    x+=e.sh/100*0.28*(1-cfxSm(0,0.55,c))+e.hl/100*0.28*cfxSm(0.45,1,c)+e.bk/100*0.16*(1-cfxSm(0,0.28,c))+e.wh/100*0.16*cfxSm(0.72,1,c);
+    out[i]=Math.min(1,Math.max(0,x));
+  }
+  return out;
+}
+function cfxSvg(e){
+  var s=document.getElementById('cfxsvg');
+  if(!s){var d=document.createElement('div');d.innerHTML='<svg id="cfxsvg" width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><filter id="cfxf" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feComponentTransfer><feFuncR type="table" tableValues="0 1"/><feFuncG type="table" tableValues="0 1"/><feFuncB type="table" tableValues="0 1"/></feComponentTransfer></filter></svg>';s=d.firstChild;document.body.appendChild(s)}
+  var fs=s.querySelectorAll('feFuncR,feFuncG,feFuncB');
+  for(var c=0;c<3;c++){var cu=cfxCurve(e,c),t=[];for(var j=0;j<=64;j++)t.push(cu[Math.round(j*255/64)].toFixed(4));fs[c].setAttribute('tableValues',t.join(' '))}
+}
+function cfxStats(src,w,h,smooth){
+  var c=mk(w,h),x=c.getContext('2d');try{x.drawImage(src,0,0,w,h);var d=x.getImageData(0,0,w,h).data}catch(er){return}
+  var hist=new Uint32Array(256),n=w*h,sr=0,sg=0,sb=0,i,l;
+  for(i=0;i<d.length;i+=4){sr+=d[i];sg+=d[i+1];sb+=d[i+2];l=Math.round(0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]);hist[l]++}
+  function pc(p){var a=0,t=n*p;for(var j=0;j<256;j++){a+=hist[j];if(a>=t)return j/255}return 1}
+  var mr=sr/n/255,mg=sg/n/255,mb=sb/n/255,ml=0.299*mr+0.587*mg+0.114*mb,p1=pc(.01),p10=pc(.1),p90=pc(.9),p99=pc(.99);
+  function cl(v,a,b){return Math.max(a,Math.min(b,v))}
+  var k=(mb-mr)/Math.max(0.02,mb+mr);
+  var t={gn:cl(Math.log(0.46/Math.max(0.03,ml))/Math.LN2*100,-100,100),br:0,ct:cl((0.8-(p99-p1))/0.5*100,0,60),wb:cl(k/0.25*100,-100,100),
+    bk:-Math.min(100,p1/0.12*100),wh:cl((0.96-p99)/0.15*100,0,100),sh:cl((0.2-p10)/0.2*100,0,100),hl:-cl((p90-0.8)/0.2*100,0,100)};
+  CFX.keys.forEach(function(q){CFX.auto[q]=smooth?CFX.auto[q]+(t[q]-CFX.auto[q])*0.4:t[q]});
+}
+function cfxVideos(){return ['aiv','pbv','f_camprev'].map(function(i){return document.getElementById(i)}).filter(function(v){return v&&v.videoWidth&&v.style.display!=='none'})}
+function cfxTick(){
+  var s=cfxState(),vs=cfxVideos(),all=['aiv','pbv','f_camprev'].map(function(i){return document.getElementById(i)}).filter(Boolean);
+  if(s.on&&vs.length&&CFX.keys.some(function(k){return s.a[k]}))cfxStats(vs[0],96,Math.max(2,Math.round(96*vs[0].videoHeight/vs[0].videoWidth)),true);
+  var e=cfxEff();CFX.cur=e;if(e)cfxSvg(e);
+  all.forEach(function(v){v.style.filter=e?'url(#cfxf)':''});
+  if(CFX.onTick)CFX.onTick();
+}
+setInterval(cfxTick,600);
+function cfxApplyCanvas(cv){
+  var s=cfxState();if(!s.on)return;
+  if(CFX.keys.some(function(k){return s.a[k]}))cfxStats(cv,96,Math.max(2,Math.round(96*cv.height/cv.width)),false);
+  var e=cfxEff();if(!e)return;
+  var R=cfxCurve(e,0),G=cfxCurve(e,1),B=cfxCurve(e,2),lr=new Uint8Array(256),lg=new Uint8Array(256),lb=new Uint8Array(256),i;
+  for(i=0;i<256;i++){lr[i]=Math.round(R[i]*255);lg[i]=Math.round(G[i]*255);lb[i]=Math.round(B[i]*255)}
+  var x=cv.getContext('2d'),id=x.getImageData(0,0,cv.width,cv.height),d=id.data;
+  for(i=0;i<d.length;i+=4){d[i]=lr[d[i]];d[i+1]=lg[d[i+1]];d[i+2]=lb[d[i+2]]}
+  x.putImageData(id,0,0);
+}
+function camFxHtml(){
+  return '<h3 style="margin-top:18px">🎛 Ajustes de imagen (solo este equipo)</h3><p class="muted">Corrigen la imagen de la cámara en la vista en vivo y en las fotos que saca la cabina. Cada ajuste tiene <b>AUTO</b> (la cabina lo calcula sola mirando la imagen) o lo sacás y movés la barrita a gusto. Se guardan en este equipo y valen para todos los eventos.</p>'+
+    '<label class="chk"><input type="checkbox" id="cx_on"> Activar ajustes de imagen</label><div id="cx_rows">'+
+    CFX.keys.map(function(k){return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>'+CFX.lab[k]+'</b><span><b id="cxv_'+k+'">0</b> <label class="chk" style="display:inline-flex;margin-left:8px"><input type="checkbox" id="cxa_'+k+'"> AUTO</label></span></div><input type="range" id="cx_'+k+'" min="-100" max="100" step="1" value="0" style="width:100%"><div class="muted" style="font-size:12px">'+CFX.hint[k]+'</div></div>'}).join('')+'</div>'+
+    '<div class="row" style="margin:8px 0"><button class="btn sm" type="button" id="cx_allauto">✨ Todo en AUTO</button><button class="btn sm ghost" type="button" id="cx_reset">↺ Restablecer todo</button></div>'+
+    '<p class="muted" style="font-size:13px">Para ver los cambios en vivo tenés que tener elegida una cámara y ver la vista previa arriba.</p>';
+}
+function cfxInit(){
+  if(!$('#cx_on'))return;var s=cfxState();
+  function ui(){
+    $('#cx_on').checked=s.on;
+    CFX.keys.forEach(function(k){var r=$('#cx_'+k),a=$('#cxa_'+k),v=s.a[k]?CFX.auto[k]:s.v[k];a.checked=s.a[k];r.disabled=!s.on||s.a[k];if(document.activeElement!==r)r.value=Math.round(v);$('#cxv_'+k).textContent=(Math.round(v)>0?'+':'')+Math.round(v);a.disabled=!s.on});
+    $('#cx_rows').style.opacity=s.on?'1':'.5';
+  }
+  CFX.keys.forEach(function(k){
+    $('#cx_'+k).oninput=function(){s.v[k]=+this.value;cfxSave();ui();cfxTick()};
+    $('#cxa_'+k).onchange=function(){s.a[k]=this.checked;if(this.checked){}else{s.v[k]=Math.round(CFX.auto[k])}cfxSave();ui();cfxTick()};
+  });
+  $('#cx_on').onchange=function(){s.on=this.checked;cfxSave();ui();cfxTick()};
+  $('#cx_allauto').onclick=function(){s.on=true;CFX.keys.forEach(function(k){s.a[k]=true});cfxSave();ui();cfxTick()};
+  $('#cx_reset').onclick=function(){CFX.keys.forEach(function(k){s.v[k]=0;s.a[k]=false});cfxSave();ui();cfxTick();toast('Ajustes restablecidos')};
+  CFX.onTick=function(){if(!$('#cx_on')){CFX.onTick=null;return}ui()};
+  ui();
+}
 function galApply(g){
   g=g||{};var HX=/^#[0-9a-fA-F]{6}$/,css='#app{position:relative;z-index:1}',o=document.getElementById('galbg'),st=document.getElementById('galcss');
   if(!st){st=document.createElement('style');st.id='galcss';document.head.appendChild(st)}
@@ -867,7 +955,7 @@ function renderAiCam(){
       if(n>0){ov.textContent=n;ov.classList.remove('pop');void ov.offsetWidth;ov.classList.add('pop');beepTick();n--;setTimeout(tick,1000);return}
       beepShot();ov.textContent='';var fl=$('#aiflash');if(fl){fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on')}
       var w=v.videoWidth,h=v.videoHeight,sc=Math.min(1,1800/Math.max(w,h)),cv=mk(Math.round(w*sc),Math.round(h*sc));
-      cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+      cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);cfxApplyCanvas(cv);
       pbStopCam();
       B.selfieHi=cv.toDataURL('image/jpeg',0.9);B.rawW=cv.width;B.rawH=cv.height;
       var s2=Math.min(1,1024/Math.max(cv.width,cv.height)),c2=mk(Math.round(cv.width*s2),Math.round(cv.height*s2));
@@ -1072,7 +1160,7 @@ function pbOpenCam(){
 function pbFallback(){pbStopCam();B.step='pbnative';renderPB()}
 function pbSnap(){
   var v=$('#pbv'),w=v.videoWidth,h=v.videoHeight;if(!w||!h)return null;
-  var s=Math.min(1,1600/Math.max(w,h)),c=mk(Math.round(w*s),Math.round(h*s));c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c;
+  var s=Math.min(1,1600/Math.max(w,h)),c=mk(Math.round(w*s),Math.round(h*s));c.getContext('2d').drawImage(v,0,0,c.width,c.height);cfxApplyCanvas(c);return c;
 }
 function pbRun(){
   var tok=++PB.run,gap=Math.max(1,Math.round(B.ev.pb.gap||3));
@@ -1577,7 +1665,7 @@ function viewForm(){
     '<div id="f_camcur" class="muted"></div>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_camfind" type="button">🔍 Buscar cámaras de este equipo</button><button class="btn sm ghost" id="f_camauto" type="button">Automática (frontal)</button></div><div id="f_camlist"></div>'+
     '<label class="chk"><input type="checkbox" id="f_cammir"'+((camDev()?camDev().mirror!==false:e.camMirror!==false)?' checked':'')+'> Espejar la imagen (para cámara frontal)</label>'+
-    '<video id="f_camprev" playsinline muted autoplay style="display:none;width:min(100%,320px);border-radius:12px;margin-top:8px"></video>'+
+    '<video id="f_camprev" playsinline muted autoplay style="display:none;width:min(100%,320px);border-radius:12px;margin-top:8px"></video>'+camFxHtml()+
     '</div>'+paneOpen('f','estilos')+
     '<label class="f">Estilos de dibujo</label>'+A.settings.styles.filter(function(s){return s.key!=='foto'&&s.key!=='photobooth'}).map(function(s){return '<label class="chk"><input type="checkbox" class="f_sty" value="'+s.key+'"'+(sel.indexOf(s.key)>=0?' checked':'')+'> '+s.emoji+' '+esc(s.label)+'</label>'}).join('')+
     '<label class="chk"><input type="checkbox" id="f_video"'+(e.makeVideo!==false?' checked':'')+'> 🎬 Hacer el video del dibujo (si lo apagás, la foto sale directo, sin animación)</label>'+
@@ -1786,7 +1874,7 @@ function bindForm(){
     api('sendTestMail',A.token,to,{id:(A.editing&&A.editing.id)||'',name:$('#f_name').value.trim(),mode:$('#f_mode').value,pbLayout:$('#f_layout').value,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim()})
       .then(function(){msg.innerHTML='<div class="ok">📧 Listo, revisá tu bandeja (y el spam)</div>'}).catch(function(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>'}).then(function(){mt.disabled=false;mt.textContent='📧 Enviar mail de prueba'});
   };
-  galInit();
+  galInit();cfxInit();
   $('#f_cancel').onclick=function(){A.tab='events';renderAdmin()};
   $('#f_save').onclick=function(){
     var b=$('#f_save'),styles=$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value});
