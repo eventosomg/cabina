@@ -172,13 +172,42 @@ function apiR(tries,fn){
 }
 /* el QR de descarga se arma al instante (el id se define aca) y la subida sigue en segundo plano */
 function beginResult(){B.pid=newPid();B.dlu=(BOOT.base||'')+'?v=dl&ev='+BOOT.ev+'&id='+B.pid;B.saved=null;B.error=''}
+/* ---- modo offline: cada foto se guarda primero en el equipo (IndexedDB) y se sube cuando hay internet ---- */
+var QDB=null,Q={busy:{},fail:{},n:0};
+function qdb(){if(QDB)return QDB;QDB=new Promise(function(res,rej){try{var r=indexedDB.open('omgcab',1);r.onupgradeneeded=function(){var d=r.result;if(!d.objectStoreNames.contains('q'))d.createObjectStore('q');if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}});return QDB}
+function qop(s,m,k,v){return qdb().then(function(d){return new Promise(function(res,rej){var rd=(m==='get'||m==='all'),t=d.transaction(s,rd?'readonly':'readwrite'),o=t.objectStore(s),r=m==='put'?o.put(v,k):m==='del'?o.delete(k):m==='all'?o.getAll():o.get(k);t.oncomplete=function(){res(r.result)};t.onerror=t.onabort=function(){rej(t.error)}})})}
+function qBadge(){
+  var b=document.getElementById('qbadge'),off=navigator.onLine===false,kiosk=!!(window.B&&B.mode==='kiosk');
+  if(!Q.n&&!(off&&kiosk)){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='qbadge';b.style.cssText='position:fixed;left:10px;bottom:10px;z-index:95;background:rgba(20,10,40,.88);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:8px 12px;font:600 14px system-ui,sans-serif;pointer-events:none';document.body.appendChild(b)}
+  var t=(off?'📡 Sin internet · ':'')+(Q.n?('⏳ '+Q.n+(Q.n===1?' foto en cola':' fotos en cola')+(off?'':' · subiendo…')):'las fotos quedan en cola');
+  if(b.textContent!==t)b.textContent=t;
+}
+function qUpdate(){qop('q','all').then(function(a){Q.n=a.length;qBadge()}).catch(function(){})}
+function qFlush(){
+  if(navigator.onLine===false){qBadge();return}
+  qop('q','all').then(function(a){Q.n=a.length;qBadge();a.forEach(function(it){
+    if(!it||Q.busy[it.id]||(Q.fail[it.id]||0)>=4)return;
+    Q.busy[it.id]=1;
+    api('savePhoto',it.ev,it.pl).then(function(){return qop('q','del',it.id)}).catch(function(e){if(!isTransient(e))Q.fail[it.id]=(Q.fail[it.id]||0)+1}).then(function(){delete Q.busy[it.id];qUpdate()});
+  })}).catch(function(){});
+}
+window.addEventListener('online',function(){setTimeout(qFlush,800)});window.addEventListener('offline',qBadge);
+setInterval(qFlush,20000);setTimeout(qFlush,3000);setInterval(qBadge,3000);
+/* la ficha del evento tambien se guarda en el equipo, asi la cabina abre sin internet */
+(function(){var o=api;api=function(fn){var a=arguments;if(fn!=='getEvent'||!a[1])return o.apply(null,a);var key='ev:'+a[1];return o.apply(null,a).then(function(v){qop('kv','put',key,v).catch(function(){});return v}).catch(function(e){if(!isTransient(e))throw e;return qop('kv','get',key).then(function(c){if(c)return c;throw e},function(){throw e})})}})();
 function doSave(pl,stepName){
   var pid=B.pid;pl.pid=pid;if(BOOT.api)pl.base=BOOT.base;
+  Q.busy[pid]=1;qop('q','put',pid,{id:pid,ev:BOOT.ev,pl:pl,t:Date.now()}).then(qUpdate).catch(function(){});
   function paint(){if(B.pid===pid&&B.step===stepName){if(stepName==='pbresult')renderPB();else renderBooth()}}
+  function drop(){qop('q','del',pid).then(qUpdate).catch(function(){})}
   (function go(n){
-    api('savePhoto',BOOT.ev,pl).then(function(s){if(B.pid===pid){B.saved=s;B.error=''}paint()}).catch(function(e){
-      if(n>=9||(n>=1&&!isTransient(e))){if(B.pid===pid)B.error='No se pudo guardar en Drive: '+e.message;paint();return}
-      setTimeout(function(){go(n+1)},Math.min(3000+n*3000,25000));
+    api('savePhoto',BOOT.ev,pl).then(function(s){drop();delete Q.busy[pid];if(B.pid===pid){B.saved=s;B.error=''}paint()}).catch(function(e){
+      if(isTransient(e)){
+        if(n>=2||navigator.onLine===false){delete Q.busy[pid];if(B.pid===pid)B.error='Sin conexión: la foto queda en cola y se sube sola cuando vuelva internet';paint();return}
+        setTimeout(function(){go(n+1)},Math.min(3000+n*3000,25000));return}
+      if(n>=1){drop();delete Q.busy[pid];if(B.pid===pid)B.error='No se pudo guardar en Drive: '+e.message;paint();return}
+      setTimeout(function(){go(n+1)},3000);
     });
   })(0);
 }
@@ -1108,6 +1137,7 @@ function fsSync(){
   var t=fsEl()?'✕ Salir de pantalla completa':'⛶ Pantalla completa';if(b.textContent!==t)b.textContent=t;
 }
 setInterval(fsSync,400);document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
+if('serviceWorker' in navigator&&BOOT.api&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',function(){try{navigator.serviceWorker.register(BOOT.base+'sw.js',{scope:BOOT.base}).catch(function(){})}catch(e){}})}
 var BEEP={c:null};
 function beep(f,d,v){try{var A=window.AudioContext||window.webkitAudioContext;if(!A)return;if(!BEEP.c)BEEP.c=new A();var c=BEEP.c;if(c.state==='suspended')c.resume();var o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||0.35,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.02)}catch(e){}}
 function beepTick(){beep(880,0.16)}
