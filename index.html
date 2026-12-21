@@ -765,7 +765,11 @@ function renderAiCam(){
     function aiFrameSet(){
       var fi=$('#aiframe');if(!fi||!v.videoWidth)return;
       var F=v.videoWidth>v.videoHeight?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH);
-      if(F&&F.src){fi.src=F.src;fi.style.display='block'}
+      if(F&&F.src){
+        fi.src=F.src;fi.style.display='block';fi.style.objectFit='fill';
+        var fw=F.naturalWidth||F.width,fh=F.naturalHeight||F.height,sg=$('#aistage');
+        if(sg&&fw&&fh){var fr=fw/fh;sg.style.aspectRatio=fw+'/'+fh;sg.style.width=Math.min(window.innerWidth*0.92,720,window.innerHeight*0.64*fr)+'px'}
+      }
     }
     var p=v.play();if(p&&p.catch)p.catch(function(){});
   }).catch(fail);
