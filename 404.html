@@ -1651,8 +1651,8 @@ function galPaneHtml(e){
   var g=e.gal||{},cc=!!(g.bg||g.text||g.accent),opt=function(v,t,c){return '<option value="'+v+'"'+(c?' selected':'')+'>'+t+'</option>'};
   return '<h3 style="margin-top:4px">🖼 Galería de invitados</h3><p class="muted">Es el álbum que ven los invitados al escanear el QR de la foto o el QR de la galería. Todo se guarda por evento.</p>'+
     '<label class="chk"><input type="checkbox" id="g_on"'+(g.on!==false?' checked':'')+'> Galería activada (si la apagás, el link de la galería dice “no disponible”)</label>'+
-    '<label class="chk"><input type="checkbox" id="g_kbtn"'+(g.kioskBtn!==false?' checked':'')+'> Mostrar el botón “Álbum de fotos” en la cabina (pantalla de preview)</label>'+
-    '<label class="chk"><input type="checkbox" id="g_showall"'+(g.showAll!==false?' checked':'')+'> Mostrar el botón “Ver toda la galería” en la página de la foto</label>'+
+    '<label class="chk"><input type="checkbox" id="g_kbtn"'+(g.kioskBtn!==false?' checked':'')+'> Mostrar el botón “Álbum de fotos” en la pantalla de la cabina (cabina IA y Photobooth)</label>'+
+    '<label class="chk"><input type="checkbox" id="g_showall"'+(g.showAll!==false?' checked':'')+'> Mostrar el botón “Ver toda la galería” en la página de descarga del invitado (QR)</label>'+
     '<div class="grid g2"><div><label class="f">Texto del botón</label><input type="text" id="g_btn" maxlength="40" value="'+esc(g.btnText||'')+'" placeholder="Ver toda la galería"></div>'+
     '<div><label class="f">Mensaje en la página de la foto</label><input type="text" id="g_dlmsg" maxlength="140" value="'+esc(g.dlMsg||'')+'" placeholder="Ej: ¡Gracias por venir!"></div></div>'+
     '<label class="f">Nombre / título de la galería</label><input type="text" id="g_title" maxlength="80" value="'+esc(g.title||'')+'" placeholder="'+esc(e.name||'Nombre del evento')+'">'+
