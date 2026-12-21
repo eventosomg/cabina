@@ -117,7 +117,13 @@ canvas.draw,img.final{max-width:min(92vw,560px);max-height:68vh;border-radius:18
 <div id="app"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
-var BOOT = (function(){var q=new URLSearchParams(location.search),ok=/^[A-Za-z0-9_-]{0,40}$/,v=q.get('v')||'home',ev=q.get('ev')||'',id=q.get('id')||'';if(['home','kiosk','guest','wall','dl'].indexOf(v)<0)v='home';if(!ok.test(ev))ev='';if(!ok.test(id))id='';return {v:v,ev:ev,id:id,base:location.origin+location.pathname,api:'https://script.google.com/macros/s/AKfycbzLbMC-_KExdHjm8GGk6aGknsVMmo1BdFc5zQw8rgYCnotYIcxqLuBZg87oTnk5ITG8/exec'}})();
+var BOOT = (function(){
+var q=new URLSearchParams(location.search),ok=/^[A-Za-z0-9_-]{0,40}$/,v=q.get('v')||'home',ev=q.get('ev')||'',id=q.get('id')||'',slug='';
+var gh=location.hostname.indexOf('github.io')>0,parts=location.pathname.split('/').filter(Boolean);
+var rp=gh?'/'+(parts[0]||'')+'/':'/',rest=gh?parts.slice(1):parts;
+if(rest.length&&rest[0]!=='index.html'&&rest[0]!=='404.html'){slug=rest[0].toLowerCase();var s2=(rest[1]||'').toLowerCase();v=s2==='cabina'?'kiosk':s2==='muro'?'wall':'guest';ev='';}
+if(['home','kiosk','guest','wall','dl'].indexOf(v)<0)v='home';if(!ok.test(ev))ev='';if(!ok.test(id))id='';
+return {v:v,ev:ev,id:id,slug:slug,base:location.origin+rp,api:'https://script.google.com/macros/s/AKfycbzLbMC-_KExdHjm8GGk6aGknsVMmo1BdFc5zQw8rgYCnotYIcxqLuBZg87oTnk5ITG8/exec'}})();
 var $app = document.getElementById('app');
 
 /* ---------- utilidades ---------- */
@@ -633,7 +639,7 @@ function sigPrevInit(){
   ['f_sig1','f_sig2','f_sigfont','f_sigcol','f_sigon'].forEach(function(id){var el=$('#'+id);if(el){el.oninput=up;el.onchange=up}});
   up();
 }
-function guestUrl(){return BOOT.base+'?v=guest&ev='+BOOT.ev}
+function guestUrl(){return prettyUrl('guest',B.ev||{id:BOOT.ev})}
 function genSize(){
   var F=curFrame();if(F){var ar=F.naturalWidth/F.naturalHeight;if(ar<0.8)return '1024x1536';if(ar>1.25)return '1536x1024';return '1024x1024'}
   var s=B.ev.styles.filter(function(x){return x.key===B.style})[0];return s&&s.tall?'1024x1536':'1024x1024';
@@ -929,7 +935,7 @@ function bootWall(){
     var hero=W.all[0];
     $app.innerHTML='<div class="wall"><div class="top" style="margin:0"><div class="brand">'+brandHtml(W.ev.logo)+'</div><h2 style="margin:0">'+esc(W.ev.name)+'</h2></div>'+
       '<div class="hero">'+(hero?'<img src="'+thumbUrl(hero.imageId,1200)+'" alt=""><div style="text-align:center"><h1>'+esc(hero.name||'')+'</h1></div>':'<div style="text-align:center"><h1>¡Sacate una selfie!</h1><p style="font-size:24px">Escaneá el QR y mirá cómo te dibujamos</p></div>')+
-      '<div style="text-align:center"><div class="qr">'+qrSvg(BOOT.base+'?v=guest&ev='+BOOT.ev)+'</div><p class="muted">Escaneá y participá</p></div></div>'+
+      '<div style="text-align:center"><div class="qr">'+qrSvg(prettyUrl('guest',W.ev||{id:BOOT.ev}))+'</div><p class="muted">Escaneá y participá</p></div></div>'+
       '<div class="strip">'+W.all.slice(1,14).map(function(p){return '<img src="'+thumbUrl(p.imageId,300)+'" alt="">'}).join('')+'</div></div>';
   }
   function poll(){
@@ -1033,7 +1039,8 @@ function renderLogin(msg){
 function fmtDate(iso){if(!iso)return 'Sin fecha';var d=new Date(iso);return d.toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
 function toLocalInput(iso){if(!iso)return '';var d=new Date(iso);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 function localToIso(v){return v?new Date(v).toISOString():''}
-function linkFor(v,id){return BOOT.base+'?v='+v+'&ev='+id}
+function prettyUrl(v,ev){if(BOOT.api&&ev&&ev.slug)return BOOT.base+ev.slug+(v==='kiosk'?'/cabina':v==='wall'?'/muro':'');return BOOT.base+'?v='+v+'&ev='+(ev&&ev.id)}
+function linkFor(v,id){var e=evById(id);return e?prettyUrl(v,e):BOOT.base+'?v='+v+'&ev='+id}
 
 function renderAdmin(){
   var h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(null)+'<span class="muted" style="font-weight:400">Cabina IA</span></div>'+
@@ -1160,6 +1167,7 @@ function viewForm(){
   var sel=e.styles||['caricatura','oleo','popart'];
   var h='<h2>'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+subTabs('f',FORM_TABS)+'<div class="card">'+paneOpen('f','datos')+
     '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
+    (BOOT.api?'<label class="f">Link del evento</label><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="muted" style="white-space:nowrap">'+esc(BOOT.base.replace(/^https?:\/\//,''))+'</span><input type="text" id="f_slug" maxlength="40" value="'+esc(e.slug||'')+'" placeholder="se arma solo con el nombre"></div><p class="muted">Invitados: <b>/link</b> · Cabina: <b>/link/cabina</b> · Muro: <b>/link/muro</b></p>':'')+
     '<div class="grid g2"><div><label class="f">Fecha y hora de inicio</label><input type="datetime-local" id="f_date" value="'+esc(toLocalInput(e.date))+'"></div>'+
     '<div><label class="f">Fin (opcional)</label><input type="datetime-local" id="f_end" value="'+esc(toLocalInput(e.end))+'"></div></div>'+
     '<label class="f">Lugar</label><input type="text" id="f_place" maxlength="120" value="'+esc(e.place||'')+'" placeholder="Salón, dirección…">'+
@@ -1310,6 +1318,7 @@ function bindForm(){
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
       sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,sigFont:$('#f_sigfont').value,includeName:$('#f_incname').checked,askEmail:$('#f_email').checked,showName:$('#f_shname').checked,showMsg:$('#f_shmsg').checked,makeVideo:$('#f_video').checked,promptExtra:$('#f_pextra').value.trim(),addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
     b.disabled=true;b.textContent='Guardando…';
+    if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
     p.then(function(ev){
       var fp=(A.frameData!==undefined)?api('saveFrame',A.token,ev.id,A.frameData,'v'):null;
@@ -1389,10 +1398,19 @@ function bindSettings(){
 }
 
 /* ---------- arranque ---------- */
-if(BOOT.v==='kiosk'||BOOT.v==='guest')bootBooth(BOOT.v);
-else if(BOOT.v==='wall')bootWall();
-else if(BOOT.v==='dl')bootDl();
-else bootAdmin();
+function startApp(){
+  if(BOOT.v==='kiosk'||BOOT.v==='guest')bootBooth(BOOT.v);
+  else if(BOOT.v==='wall')bootWall();
+  else if(BOOT.v==='dl')bootDl();
+  else bootAdmin();
+}
+if(BOOT.slug&&!BOOT.ev){
+  $app.innerHTML='<div class="center"><p class="muted">Cargando…</p></div>';
+  api('resolveSlug',BOOT.slug).then(function(id){
+    if(!id){$app.innerHTML='<div class="center"><h2>Evento no encontrado</h2><p class="muted">Revisá el link.</p></div>';return}
+    BOOT.ev=id;startApp();
+  }).catch(function(e){$app.innerHTML='<div class="center"><div class="err">'+esc(e.message)+'</div></div>'});
+}else startApp();
 </script>
 </body>
 </html>
