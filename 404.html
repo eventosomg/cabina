@@ -122,8 +122,8 @@ var BOOT = (function(){
 var q=new URLSearchParams(location.search),ok=/^[A-Za-z0-9_-]{0,40}$/,v=q.get('v')||'home',ev=q.get('ev')||'',id=q.get('id')||'',slug='';
 var gh=location.hostname.indexOf('github.io')>0,parts=location.pathname.split('/').filter(Boolean);
 var rp=gh?'/'+(parts[0]||'')+'/':'/',rest=gh?parts.slice(1):parts;
-if(rest.length&&rest[0]!=='index.html'&&rest[0]!=='404.html'){slug=rest[0].toLowerCase();var s2=(rest[1]||'').toLowerCase();v=s2==='cabina'?'kiosk':s2==='muro'?'wall':'guest';ev='';}
-if(['home','kiosk','guest','wall','dl'].indexOf(v)<0)v='home';if(!ok.test(ev))ev='';if(!ok.test(id))id='';
+if(rest.length&&rest[0]!=='index.html'&&rest[0]!=='404.html'){slug=rest[0].toLowerCase();var s2=(rest[1]||'').toLowerCase();v=s2==='cabina'?'kiosk':s2==='galeria'?'gal':'guest';ev='';}
+if(['home','kiosk','guest','wall','gal','dl'].indexOf(v)<0)v='home';if(!ok.test(ev))ev='';if(!ok.test(id))id='';
 return {v:v,ev:ev,id:id,slug:slug,base:location.origin+rp,api:'https://script.google.com/macros/s/AKfycbzLbMC-_KExdHjm8GGk6aGknsVMmo1BdFc5zQw8rgYCnotYIcxqLuBZg87oTnk5ITG8/exec'}})();
 var $app = document.getElementById('app');
 
@@ -684,17 +684,20 @@ function renderBooth(){
       (s?'<a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar foto</a>'+(s.videoId?'<a class="btn ghost" href="'+dlUrl(s.videoId)+'" target="_top">🎬 Descargar video</a>':''):'<button class="btn" disabled>Guardando… ⏳</button>')+
       (B.video?'<button class="btn ghost" id="seevid">▶︎ Ver video</button>':'')+
       '</div>'+
+      (B.mode==='kiosk'?'<div class="row" style="justify-content:center;align-items:center;margin:0 0 14px"><label class="muted" for="aicop">Copias</label><select id="aicop" style="width:auto">'+(function(){var o='',v=(B.ev.pb&&B.ev.pb.copies)||1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return o})()+'</select><button class="btn ghost" id="aiprint">🖨 Imprimir</button></div>':'')+
       (s&&B.mode==='kiosk'?'<div><div class="qr">'+qrSvg(s.url)+'</div><p class="muted" style="margin-top:8px">Escaneá para llevarte la foto y el video en tu celular</p></div>':'')+
       (s&&s.mailed?'<div class="ok">📧 Te lo mandamos por mail</div>':'')+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
       '<button class="btn ghost" id="again" style="margin-top:14px">Hacer otro dibujo</button></div>';
     if(B.mode==='kiosk')B.idle=setTimeout(resetBooth,s?120000:240000);
+    if(B.mode==='kiosk'&&B.ev.pb&&B.ev.pb.auto&&B.autoFor!==B.final){B.autoFor=B.final;var fin=B.final;setTimeout(function(){printUrl(fin,(B.ev.pb&&B.ev.pb.copies)||1)},900)}
   }
   $app.innerHTML=h;
   bindBooth();
 }
 
 function bindBooth(){
+  var ap=$('#aiprint');if(ap)ap.onclick=function(){printUrl(B.final,+$('#aicop').value||1)};
   var f=$('#selfie');
   if(f)f.addEventListener('change',function(){
     if(!f.files||!f.files[0])return;
@@ -885,13 +888,14 @@ function pbCompose(){
   y.fillStyle='#fff';y.fillRect(0,0,1200,1800);y.drawImage(strip,0,0);y.drawImage(strip,600,0);
   return {strip:strip.toDataURL('image/jpeg',0.93),sheet:sheet.toDataURL('image/jpeg',0.95)};
 }
-function pbPrint(n){
+function pbPrint(n){printUrl(PB.sheetUrl,n)}
+function printUrl(url,n){
   n=Math.max(1,Math.min(20,n||1));
-  fetch(PB.sheetUrl).then(function(r){return r.blob()}).then(function(b){
+  fetch(url).then(function(r){return r.blob()}).then(function(b){
     var u=URL.createObjectURL(b),f=document.createElement('iframe');
     f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
     var imgs='';for(var i=0;i<n;i++)imgs+='<img src="'+u+'">';
-    f.srcdoc='<!doctype html><html><head><style>@page{size:4in 6in;margin:0}html,body{margin:0;padding:0}img{display:block;width:4in;height:6in;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>'+imgs+'</body></html>';
+    f.srcdoc='<!doctype html><html><head><style>@page{size:4in 6in;margin:0}html,body{margin:0;padding:0}img{display:block;width:4in;height:6in;object-fit:contain;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>'+imgs+'</body></html>';
     f.onload=function(){
       var im=f.contentDocument.images,left=im.length;
       function go(){setTimeout(function(){try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('No pude abrir la impresión: '+e.message)}setTimeout(function(){document.body.removeChild(f);URL.revokeObjectURL(u)},60000)},300)}
@@ -1000,6 +1004,21 @@ function openLightbox(evId,list,start){
   document.addEventListener('keydown',key);
   document.body.appendChild(d);render();
 }
+function bootGal(){
+  $app.innerHTML='<div class="center"><div class="spinner"></div></div>';
+  var cur=null,n=-1;
+  function draw(r){
+    cur=r;n=r.list.length;
+    $app.innerHTML='<div style="padding:16px;max-width:1200px;margin:0 auto"><div class="brand" style="text-align:center;margin-bottom:8px">'+brandHtml(r.logo)+'</div><h2 style="text-align:center;margin:0">'+esc(r.evName)+'</h2>'+
+      (n?'<p class="muted" style="text-align:center">'+n+' fotos · tocá una para verla y descargarla</p><div class="pgal">'+r.list.map(function(p,i){return '<img data-open="'+i+'" data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,800)+'" alt="">'}).join('')+'</div>':'<p class="muted" style="text-align:center;margin-top:30px">Todavía no hay fotos. ¡Volvé en un ratito!</p>')+'</div>';
+    $$('[data-open]').forEach(function(im){im.onclick=function(){openLightbox(BOOT.ev,cur.list,Number(im.getAttribute('data-open')))}});
+  }
+  function load(first){
+    api('publicPhotos',BOOT.ev).then(function(r){if(first||r.list.length!==n)draw(r)}).catch(function(e){if(first)$app.innerHTML='<div class="center"><div class="err">'+esc(e.message)+'</div></div>'});
+  }
+  load(true);
+  setInterval(function(){if(!document.querySelector('.lbx'))load(false)},30000);
+}
 function bootDl(){
   $app.innerHTML='<div class="center"><div class="spinner"></div></div>';
   api('getPhoto',BOOT.ev,BOOT.id).then(function(p){
@@ -1040,7 +1059,7 @@ function renderLogin(msg){
 function fmtDate(iso){if(!iso)return 'Sin fecha';var d=new Date(iso);return d.toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
 function toLocalInput(iso){if(!iso)return '';var d=new Date(iso);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 function localToIso(v){return v?new Date(v).toISOString():''}
-function prettyUrl(v,ev){if(BOOT.api&&ev&&ev.slug)return BOOT.base+ev.slug+(v==='kiosk'?'/cabina':v==='wall'?'/muro':'');return BOOT.base+'?v='+v+'&ev='+(ev&&ev.id)}
+function prettyUrl(v,ev){if(BOOT.api&&ev&&ev.slug)return BOOT.base+ev.slug+(v==='kiosk'?'/cabina':v==='gal'?'/galeria':'');return BOOT.base+'?v='+v+'&ev='+(ev&&ev.id)}
 function linkFor(v,id){var e=evById(id);return e?prettyUrl(v,e):BOOT.base+'?v='+v+'&ev='+id}
 
 function renderAdmin(){
@@ -1070,9 +1089,8 @@ function viewEvents(){
   var card=function(e){
     return '<div class="card"><h3>'+esc(e.name)+'</h3><p class="muted">'+esc(fmtDate(e.date))+(e.place?' · '+esc(e.place):'')+'</p>'+
       '<div class="row">'+
-      '<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina iPad</a>'+
-      '<a class="btn sm ghost" href="'+linkFor('wall',e.id)+'" target="_top">📺 Muro / TV</a>'+
-      '<button class="btn sm ghost" data-act="qr" data-id="'+e.id+'">🔗 QR invitados</button>'+
+      '<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>'+
+      '<button class="btn sm ghost" data-act="qr" data-id="'+e.id+'">🔗 QR galería</button>'+
       '<button class="btn sm ghost" data-act="sum" data-id="'+e.id+'">📊 Resumen</button>'+
       '<button class="btn sm ghost" data-act="gal" data-id="'+e.id+'">🖼️ Galería</button>'+
       '<button class="btn sm ghost" data-act="edit" data-id="'+e.id+'">✏️ Editar</button>'+
@@ -1089,7 +1107,14 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['ej','🎨 Ejemplos'],['prompts','✏️ Prompts'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['prompt','✏️ Prompt'],['pb','📸 Photobooth'],['firma','✍️ Firma']];
+var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['prompt','✏️ Prompt'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['print','🖨 Impresión'],['envio','📧 Envío']];
+function applyMode(){
+  var m=$('#f_mode').value,l=$('#f_layout').value,pb=m==='photobooth';
+  var lw=$('#f_layoutw');if(lw)lw.style.display=pb?'':'none';
+  var show={estilos:!pb,prompt:!pb,firma:!pb,marcos:!pb||l==='frame',pb:pb&&l==='strip'};
+  $$('.stab[data-pg="f"]').forEach(function(t){var k=t.getAttribute('data-pk');t.style.display=(k in show&&!show[k])?'none':''});
+  if(TABST.f in show&&!show[TABST.f]){TABST.f='datos';$$('.stab[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pk')==='datos')});$$('.pane[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')==='datos')})}
+}
 function subTabs(g,list){return '<div class="subtabs">'+list.map(function(t){return '<div class="stab'+(t[0]===TABST[g]?' on':'')+'" data-pg="'+g+'" data-pk="'+t[0]+'">'+t[1]+'</div>'}).join('')+'</div>'}
 function paneOpen(g,k){return '<div class="pane'+(k===TABST[g]?' on':'')+'" data-pg="'+g+'" data-pane="'+k+'">'}
 var PBE={slots:null,src:null};
@@ -1097,14 +1122,17 @@ function pbDefSlots(){return [{x:.08,y:.03,w:.84,h:.28},{x:.08,y:.35,w:.84,h:.28
 function pbPaneHtml(e){
   var sec=function(id,v){var o='';for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+' s</option>';return '<select id="'+id+'">'+o+'</select>'};
   return '<h3 style="margin-top:4px">📸 Modo Photobooth (3 fotos en tira)</h3>'+
-    '<p class="muted">Se activa prendiendo “Photobooth (3 fotos en tira)” en la pestaña Estilos. Saca 3 fotos con cuenta regresiva, las acomoda en una tira de 600 × 1800 y arma una hoja de 1200 × 1800 con 2 tiras para imprimir. La cámara en vivo anda desde la página externa de la cabina.</p>'+
+    '<p class="muted">Se usa con el formato “Tira de 3 fotos” (pestaña Datos). Saca 3 fotos con cuenta regresiva, las acomoda en una tira de 600 × 1800 y arma una hoja de 1200 × 1800 con 2 tiras para imprimir. La cámara en vivo anda desde la página externa de la cabina.</p>'+
     '<label class="f">Diseño de la tira (PNG de 600 × 1800 con los espacios de las fotos transparentes)</label>'+
     '<input type="file" id="f_tira" accept="image/png">'+
     '<div class="row" style="margin:10px 0"><button class="btn sm ghost" type="button" id="pb_auto">✨ Detectar huecos</button><button class="btn sm ghost" type="button" id="pb_reset">Restablecer posiciones</button>'+((e.hasTira)?'<button class="btn sm ghost" type="button" id="pb_rm">Quitar diseño</button>':'')+'</div>'+
     '<p class="muted">Arrastrá cada recuadro para moverlo y la esquina para cambiarle el tamaño. 1, 2 y 3 son el orden de las fotos, de arriba hacia abajo.</p>'+
     '<div class="chk-bg" id="pbed" style="position:relative;width:min(100%,300px);aspect-ratio:1/3;margin:0 auto;border-radius:6px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none"></div>'+
     '<div class="grid g2" style="margin-top:14px"><div><label class="f">Segundos entre foto y foto</label>'+sec('f_pbgap',e.pbGap?Math.round(e.pbGap):3)+'</div><div><label class="f">Segundos que se muestra cada foto al final</label>'+sec('f_pbshow',e.pbShow?Math.round(e.pbShow):3)+'</div></div>'+
-    '<h3 style="margin-top:16px">🖨 Impresión</h3><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia es una hoja de 10 × 15 cm (4 × 6 pulgadas) con 2 tiras. La impresora se elige en la ventana de impresión del navegador.</p>'+
+    '';
+}
+function printPaneHtml(e){
+  return '<h3 style="margin-top:4px">🖨 Impresión</h3><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. La impresora se elige en la ventana de impresión del navegador.</p>'+
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
     '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>';
@@ -1166,20 +1194,19 @@ function viewForm(){
   TABST.f='datos';A.tiraData=undefined;
   var e=A.editing||{},isNew=!e.id;
   var sel=e.styles||['caricatura','oleo','popart'];
+  var emode=e.mode||((e.styles&&e.styles.length&&e.styles.every(function(k){return k==='foto'||k==='photobooth'}))?'photobooth':'ai'),elay=e.pbLayout||((e.styles&&e.styles.indexOf('photobooth')>=0)?'strip':(e.id?'frame':'strip'));
   var h='<h2>'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+subTabs('f',FORM_TABS)+'<div class="card">'+paneOpen('f','datos')+
     '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
-    (BOOT.api?'<label class="f">Link del evento</label><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="muted" style="white-space:nowrap">'+esc(BOOT.base.replace(/^https?:\/\//,''))+'</span><input type="text" id="f_slug" maxlength="40" value="'+esc(e.slug||'')+'" placeholder="se arma solo con el nombre"></div><p class="muted">Invitados: <b>/link</b> · Cabina: <b>/link/cabina</b> · Muro: <b>/link/muro</b></p>':'')+
+    '<label class="f">Tipo de cabina</label><select id="f_mode"><option value="ai"'+(emode==='ai'?' selected':'')+'>🎨 AI BOOTH · dibujos con inteligencia artificial</option><option value="photobooth"'+(emode==='photobooth'?' selected':'')+'>📸 PHOTOBOOTH · fotos con marco</option></select>'+
+    '<div id="f_layoutw"><label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>Tira de 3 fotos</option><option value="frame"'+(elay==='frame'?' selected':'')+'>Una foto con marco (vertical u horizontal)</option></select></div>'+
+    (BOOT.api?'<label class="f">Link del evento</label><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="muted" style="white-space:nowrap">'+esc(BOOT.base.replace(/^https?:\/\//,''))+'</span><input type="text" id="f_slug" maxlength="40" value="'+esc(e.slug||'')+'" placeholder="se arma solo con el nombre"></div><p class="muted">Participar: <b>/link</b> · Cabina: <b>/link/cabina</b> · Galería: <b>/link/galeria</b></p>':'')+
     '<div class="grid g2"><div><label class="f">Fecha y hora de inicio</label><input type="datetime-local" id="f_date" value="'+esc(toLocalInput(e.date))+'"></div>'+
     '<div><label class="f">Fin (opcional)</label><input type="datetime-local" id="f_end" value="'+esc(toLocalInput(e.end))+'"></div></div>'+
     '<label class="f">Lugar</label><input type="text" id="f_place" maxlength="120" value="'+esc(e.place||'')+'" placeholder="Salón, dirección…">'+
     '<label class="f">Mensaje de bienvenida</label><input type="text" id="f_welcome" maxlength="140" value="'+esc(e.welcome||'')+'" placeholder="Ej: ¡Sacate una selfie y mirá cómo te dibujamos!">'+
     '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label>'+
     '</div>'+paneOpen('f','estilos')+
-    '<label class="f">Estilos de dibujo</label>'+A.settings.styles.map(function(s){return '<label class="chk"><input type="checkbox" class="f_sty" value="'+s.key+'"'+(sel.indexOf(s.key)>=0?' checked':'')+'> '+s.emoji+' '+esc(s.label)+'</label>'}).join('')+
-    '<label class="chk"><input type="checkbox" id="f_incname"'+(e.includeName!==false?' checked':'')+'> Escribir el nombre del invitado en el dibujo</label>'+
-    '<label class="chk"><input type="checkbox" id="f_email"'+(e.askEmail!==false?' checked':'')+'> Pedir el email para mandarle el dibujo</label>'+
-    '<label class="chk"><input type="checkbox" id="f_shname"'+(e.showName!==false?' checked':'')+'> 👤 Pedir el nombre al invitado</label>'+
-    '<label class="chk"><input type="checkbox" id="f_shmsg"'+(e.showMsg!==false?' checked':'')+'> 💬 Pedir un mensaje corto</label>'+
+    '<label class="f">Estilos de dibujo</label>'+A.settings.styles.filter(function(s){return s.key!=='foto'&&s.key!=='photobooth'}).map(function(s){return '<label class="chk"><input type="checkbox" class="f_sty" value="'+s.key+'"'+(sel.indexOf(s.key)>=0?' checked':'')+'> '+s.emoji+' '+esc(s.label)+'</label>'}).join('')+
     '<label class="chk"><input type="checkbox" id="f_video"'+(e.makeVideo!==false?' checked':'')+'> 🎬 Hacer el video del dibujo (si lo apagás, la foto sale directo, sin animación)</label>'+
     '</div>'+paneOpen('f','marcos')+
     '<label class="f">Marco vertical (PNG con transparencia). Se usa en los dibujos y en las fotos verticales</label>'+
@@ -1196,6 +1223,10 @@ function viewForm(){
     '<textarea id="f_pextra" maxlength="800" rows="6" placeholder="Ej: Fondo navideño con luces y copos de nieve. Todos con gorro de Papá Noel.">'+esc(e.promptExtra||'')+'</textarea>'+
     '<p class="muted">Se suman al prompt de los estilos con IA, solo en este evento. Las reglas de cada estilo (y no modificar las caras) siguen valiendo. El prompt completo de cada estilo se edita en Ajustes → Prompts.</p>'+
     '</div>'+paneOpen('f','pb')+pbPaneHtml(e)+
+    '</div>'+paneOpen('f','print')+printPaneHtml(e)+
+    '</div>'+paneOpen('f','envio')+
+    '<h3 style="margin-top:4px">📧 Envío</h3><p class="muted">Cómo le llega la foto al invitado. Siempre puede escanear el QR de la cabina para bajarla al celular.</p>'+
+    '<label class="chk"><input type="checkbox" id="f_email"'+(e.askEmail!==false?' checked':'')+'> Pedir el email para mandarle la foto</label>'+
     '</div>'+paneOpen('f','firma')+
     '<h3 style="margin-top:4px">✍️ Firma de la foto</h3><p class="muted">Sale escrita a mano, abajo a la derecha, en todas las fotos y dibujos del evento. Podés poner la empresa, los novios, la cumpleañera y la fecha.</p>'+
     '<label class="chk"><input type="checkbox" id="f_sigon"'+(e.sigOn!==false?' checked':'')+'> Poner la firma en las fotos de este evento</label>'+
@@ -1288,7 +1319,7 @@ function adminAct(act,id,btn){
     if(btn.getAttribute('data-sure')){api('deleteEvent',A.token,id).then(function(){A.events=A.events.filter(function(e){return e.id!==id});renderAdmin();toast('Evento enviado a la papelera de Drive')}).catch(function(e){toast(e.message)})}
     else{btn.setAttribute('data-sure','1');btn.textContent='¿Seguro? Tocá de nuevo';setTimeout(function(){btn.removeAttribute('data-sure');btn.textContent='🗑'},3500)}
   }else if(act==='qr'){
-    var url=linkFor('guest',id),d=document.createElement('div');
+    var url=linkFor('gal',id),d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:#000d;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center';
     d.innerHTML='<h2>'+esc(ev.name)+'</h2><div class="qr">'+qrSvg(url)+'</div><p class="muted" style="word-break:break-all;max-width:90vw">'+esc(url)+'</p><div class="row"><button class="btn sm" id="cp">Copiar link</button><button class="btn sm ghost" id="cl">Cerrar</button></div>';
     document.body.appendChild(d);
@@ -1306,6 +1337,7 @@ function bindForm(){
     downscale(f.files[0],1800,'image/png').then(function(d){A.frameData=d;var p=$('#f_prev');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)});
   };
   sigPrevInit();
+  $('#f_mode').onchange=applyMode;$('#f_layout').onchange=applyMode;applyMode();
   pbEdInit();
   var fh=$('#f_frameh');
   fh.onchange=function(){if(!fh.files[0])return;downscale(fh.files[0],1800,'image/png').then(function(d){A.frameHData=d;var p=$('#f_prevh');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)})};
@@ -1317,7 +1349,7 @@ function bindForm(){
     var name=$('#f_name').value.trim();
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,sigFont:$('#f_sigfont').value,includeName:$('#f_incname').checked,askEmail:$('#f_email').checked,showName:$('#f_shname').checked,showMsg:$('#f_shmsg').checked,makeVideo:$('#f_video').checked,promptExtra:$('#f_pextra').value.trim(),addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,askEmail:$('#f_email').checked,makeVideo:$('#f_video').checked,promptExtra:$('#f_pextra').value.trim(),addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
     b.disabled=true;b.textContent='Guardando…';
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
@@ -1400,7 +1432,8 @@ function bindSettings(){
 
 /* ---------- arranque ---------- */
 function startApp(){
-  if(BOOT.v==='kiosk'||BOOT.v==='guest')bootBooth(BOOT.v);
+  if(BOOT.v==='gal')bootGal();
+  else if(BOOT.v==='kiosk'||BOOT.v==='guest')bootBooth(BOOT.v);
   else if(BOOT.v==='wall')bootWall();
   else if(BOOT.v==='dl')bootDl();
   else bootAdmin();
