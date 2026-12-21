@@ -1300,7 +1300,7 @@ function viewSettings(){
     paneOpen('s','ej')+'<div class="card"><h3>Fotitos de ejemplo de cada estilo</h3><p class="muted">Se muestran en la cabina para que el invitado elija viendo cómo queda. Subí una foto tuya o de un modelo y generá todos los ejemplos con IA (usa tu crédito de OpenAI, una imagen por estilo), o subí una imagen propia en cada estilo.</p>'+
     '<label class="f">Foto base para generar ejemplos</label><input type="file" id="s_exphoto" accept="image/*"> <span class="muted" id="s_exinfo"></span>'+
     '<div class="row" style="margin:10px 0"><button class="btn" id="s_exall">✨ Generar todos los ejemplos</button></div>'+
-    s.styles.map(function(st){return '<div class="exrow"><img id="ex_'+st.key+'" src="'+(st.ex||'')+'" alt=""'+(st.ex?'':' style="visibility:hidden"')+'><div style="flex:1"><b>'+st.emoji+' '+esc(st.label)+'</b></div>'+
+    s.styles.filter(function(st){return st.key!=='photobooth'}).map(function(st){return '<div class="exrow"><img id="ex_'+st.key+'" src="'+(st.ex||'')+'" alt=""'+(st.ex?'':' style="visibility:hidden"')+'><div style="flex:1"><b>'+st.emoji+' '+esc(st.label)+'</b></div>'+
       (st.raw?'':'<button class="btn sm" data-exgen="'+st.key+'">Generar</button>')+'<label class="btn sm ghost" style="cursor:pointer">Subir<input type="file" accept="image/*" data-exup="'+st.key+'" style="display:none"></label></div>'}).join('')+'</div></div>'+
     paneOpen('s','prompts')+'<div class="card prbox"><h3>✏️ Prompts de los estilos</h3><p class="muted">Acá podés editar el texto que se le manda a la IA en cada estilo. Se aplica a las próximas fotos. “Volver al original” restaura el prompt oficial. Si borrás el texto y guardás, también vuelve al original.</p><div id="pr_box"><p class="muted">Cargando…</p></div></div></div>'+
     paneOpen('s','marca')+'<div class="card"><h3>Logo (opcional)</h3><p class="muted">Aparece en la cabina y en la página de descarga. Si no subís uno se usa “OMG Photobooth”.</p>'+
@@ -1446,7 +1446,7 @@ function bindSettings(){
     exOne(k).then(function(){toast('Listo ✔︎')}).catch(function(e){toast(e.message)}).then(function(){b.disabled=false;b.textContent='Generar'})}});
   $('#s_exall').onclick=function(){
     if(!EX){toast('Primero elegí la foto base');return}
-    var b=$('#s_exall'),keys=A.settings.styles.map(function(x){return x.key}),i=0,fails=0;b.disabled=true;
+    var b=$('#s_exall'),keys=A.settings.styles.filter(function(x){return x.key!=='photobooth'}).map(function(x){return x.key}),i=0,fails=0;b.disabled=true;
     (function next(){
       if(i>=keys.length){b.disabled=false;b.textContent='✨ Generar todos los ejemplos';toast(fails?'Terminó con '+fails+' error(es). Reintentá los que faltan con “Generar”.':'Ejemplos listos ✔︎');return}
       b.textContent='⏳ Generando '+(i+1)+' de '+keys.length+'…';
