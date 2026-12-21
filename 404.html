@@ -1074,7 +1074,7 @@ function linkFor(v,id){var e=evById(id);return e?prettyUrl(v,e):BOOT.base+'?v='+
 
 function renderAdmin(){
   var h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(null)+'<span class="muted" style="font-weight:400">Cabina IA</span></div>'+
-    '<div class="tabs"><div class="tab'+(A.tab==='events'?' on':'')+'" data-tab="events">🏠 Eventos</div><div class="tab'+(A.tab==='ai'?' on':'')+'" data-tab="ai">🎨 AI BOOTH</div><div class="tab'+(A.tab==='settings'?' on':'')+'" data-tab="settings">Ajustes</div><div class="tab" id="a_reload">⟳ Actualizar</div></div></div>';
+    '<div class="tabs"><div class="tab'+(A.tab==='events'?' on':'')+'" data-tab="events">🏠 Eventos</div><div class="tab'+(A.tab==='settings'?' on':'')+'" data-tab="settings">Ajustes</div><div class="tab" id="a_reload">⟳ Actualizar</div></div></div>';
   if(A.tab==='events')h+=viewEvents();
   else if(A.tab==='form')h+=viewForm();
   else if(A.tab==='gallery')h+=viewGallery();
@@ -1116,12 +1116,12 @@ function viewEvents(){
   return h;
 }
 var TABST={s:'openai',f:'datos'};
-var SET_TABS=[['openai','🔑 OpenAI'],['ej','🎨 Ejemplos'],['prompts','✏️ Prompts'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['prompt','✏️ Prompt'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío']];
+var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
+var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['prompt','✏️ Prompt extra'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío']];
 function applyMode(){
   var m=$('#f_mode').value,l=$('#f_layout').value,pb=m==='photobooth';
   var lw=$('#f_layoutw');if(lw)lw.style.display=pb?'':'none';
-  var show={estilos:!pb,prompt:!pb,firma:!pb,ai:pb,marcos:!pb||l==='frame',pb:pb&&l==='strip'};
+  var show={estilos:!pb,ej:!pb,prompts:!pb,prompt:!pb,firma:!pb,ai:pb,marcos:!pb||l==='frame',pb:pb&&l==='strip'};
   $$('.stab[data-pg="f"]').forEach(function(t){var k=t.getAttribute('data-pk');t.style.display=(k in show&&!show[k])?'none':''});
   if(TABST.f in show&&!show[TABST.f]){TABST.f='datos';$$('.stab[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pk')==='datos')});$$('.pane[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')==='datos')})}
 }
@@ -1242,6 +1242,14 @@ function viewForm(){
     '</div>'+paneOpen('f','envio')+
     '<h3 style="margin-top:4px">📧 Envío</h3><p class="muted">Cómo le llega la foto al invitado. Siempre puede escanear el QR de la cabina para bajarla al celular.</p>'+
     '<label class="chk"><input type="checkbox" id="f_email"'+(e.askEmail!==false?' checked':'')+'> Pedir el email para mandarle la foto</label>'+
+    '</div>'+paneOpen('f','ej')+
+    '<h3 style="margin-top:4px">🖼️ Ejemplos de este evento</h3><p class="muted">Las fotitos que ve el invitado al elegir estilo. Cada evento arranca con los ejemplos básicos; acá los cambiás solo para este evento.</p>'+
+    (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los ejemplos.</p>':
+    '<label class="f">Foto base para generar ejemplos</label><input type="file" id="s_exphoto" accept="image/*"> <span class="muted" id="s_exinfo"></span>'+
+    '<div class="row" style="margin:10px 0"><button class="btn" id="s_exall">✨ Generar todos los ejemplos</button></div><div id="ev_ex"><p class="muted">Cargando…</p></div>')+
+    '</div>'+paneOpen('f','prompts')+
+    '<h3 style="margin-top:4px">📝 Prompts de estilos de este evento</h3><p class="muted">El texto que se le manda a la IA en cada estilo. Cada evento arranca con los prompts básicos; lo que cambies acá vale solo para este evento. “Volver al básico” lo restaura.</p>'+
+    (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los prompts.</p>':'<div id="pr_box"><p class="muted">Cargando…</p></div>')+
     '</div>'+paneOpen('f','firma')+
     '<h3 style="margin-top:4px">✍️ Firma de la foto</h3><p class="muted">Sale escrita a mano, abajo a la derecha, en todas las fotos y dibujos del evento. Podés poner la empresa, los novios, la cumpleañera y la fecha.</p>'+
     '<label class="chk"><input type="checkbox" id="f_sigon"'+(e.sigOn!==false?' checked':'')+'> Poner la firma en las fotos de este evento</label>'+
@@ -1287,7 +1295,7 @@ function viewGallery(){
 }
 function viewSettings(){
   var s=A.settings;
-  return '<h2>'+(A.tab==='ai'?'AI BOOTH':'Ajustes')+'</h2>'+subTabs('s',SET_TABS.filter(function(t){return (t[0]==='ej'||t[0]==='prompts')===(A.tab==='ai')}))+paneOpen('s','openai')+'<div class="card">'+
+  return '<h2>Ajustes</h2>'+subTabs('s',SET_TABS)+paneOpen('s','openai')+'<div class="card">'+
     '<h3>Clave de OpenAI</h3>'+(s.hasKey?'<div class="ok">✅ Ya hay una clave guardada. Podés reemplazarla pegando otra.</div>':'<div class="err">Todavía no cargaste la clave.</div>')+
     '<input type="password" id="s_key" placeholder="sk-…  (pegá acá tu API key)" autocomplete="off">'+
     '<div class="grid g2"><div><label class="f">Modelo de imagen</label><input type="text" id="s_model" value="'+esc(s.model)+'"></div>'+
@@ -1297,12 +1305,6 @@ function viewSettings(){
     '<div class="row" style="margin:8px 0"><button class="btn sm ghost" id="s_costbtn">💵 Ver gasto real de OpenAI</button></div><div id="s_costout" class="muted"></div>'+
     '<p class="muted">Imágenes generadas con IA en total: <b>'+(s.genAll||0)+'</b>'+(s.costImg&&Number(s.costImg)?' · costo estimado: <b>US$ '+(s.genAll*Number(s.costImg)).toFixed(2)+'</b>':'')+'. El contador empieza desde esta versión.</p>'+
     '<div class="row" style="margin-top:12px"><button class="btn" id="s_save">Guardar</button><button class="btn ghost" id="s_test">Probar la clave</button></div></div></div>'+
-    paneOpen('s','ej')+'<div class="card"><h3>Fotitos de ejemplo de cada estilo</h3><p class="muted">Se muestran en la cabina para que el invitado elija viendo cómo queda. Subí una foto tuya o de un modelo y generá todos los ejemplos con IA (usa tu crédito de OpenAI, una imagen por estilo), o subí una imagen propia en cada estilo.</p>'+
-    '<label class="f">Foto base para generar ejemplos</label><input type="file" id="s_exphoto" accept="image/*"> <span class="muted" id="s_exinfo"></span>'+
-    '<div class="row" style="margin:10px 0"><button class="btn" id="s_exall">✨ Generar todos los ejemplos</button></div>'+
-    s.styles.filter(function(st){return st.key!=='photobooth'}).map(function(st){return '<div class="exrow"><img id="ex_'+st.key+'" src="'+(st.ex||'')+'" alt=""'+(st.ex?'':' style="visibility:hidden"')+'><div style="flex:1"><b>'+st.emoji+' '+esc(st.label)+'</b></div>'+
-      (st.raw?'':'<button class="btn sm" data-exgen="'+st.key+'">Generar</button>')+'<label class="btn sm ghost" style="cursor:pointer">Subir<input type="file" accept="image/*" data-exup="'+st.key+'" style="display:none"></label></div>'}).join('')+'</div></div>'+
-    paneOpen('s','prompts')+'<div class="card prbox"><h3>✏️ Prompts de los estilos</h3><p class="muted">Acá podés editar el texto que se le manda a la IA en cada estilo. Se aplica a las próximas fotos. “Volver al original” restaura el prompt oficial. Si borrás el texto y guardás, también vuelve al original.</p><div id="pr_box"><p class="muted">Cargando…</p></div></div></div>'+
     paneOpen('s','marca')+'<div class="card"><h3>Logo (opcional)</h3><p class="muted">Aparece en la cabina y en la página de descarga. Si no subís uno se usa “OMG Photobooth”.</p>'+
     '<input type="file" id="s_logo" accept="image/*"> '+(s.hasLogo?'<span class="muted">Ya hay un logo cargado</span>':'')+'</div>'+
     '<div class="card" style="margin-top:14px"><h3>Cambiar PIN</h3><input type="password" id="s_pin" inputmode="numeric" placeholder="Nuevo PIN (4 a 8 números)"><div class="row" style="margin-top:10px"><button class="btn ghost" id="s_pinsave">Cambiar PIN</button></div></div></div>'+
@@ -1346,6 +1348,7 @@ function adminAct(act,id,btn){
   }
 }
 function bindForm(){
+  if(A.editing&&A.editing.id)evStylesLoad();
   var f=$('#f_frame');
   f.onchange=function(){
     if(!f.files[0])return;
@@ -1388,16 +1391,50 @@ function bindForm(){
     }).catch(function(e){b.disabled=false;b.textContent='Guardar evento';$('#f_err').innerHTML='<div class="err">'+esc(e.message)+'</div>'});
   };
 }
+var EVS=[];
+function evStylesLoad(){
+  api('getEventStyles',A.token,A.editing.id).then(function(l){EVS=l;evRenderEx();renderPrompts(l)}).catch(function(e){var m='<div class="err">'+esc(e.message)+'</div>',a=$('#ev_ex'),b=$('#pr_box');if(a)a.innerHTML=m;if(b)b.innerHTML=m});
+}
+function evRenderEx(){
+  var b=$('#ev_ex');if(!b)return;
+  b.innerHTML=EVS.map(function(st){return '<div class="exrow"><img id="ex_'+st.key+'" src="'+(st.ex||'')+'" alt=""'+(st.ex?'':' style="visibility:hidden"')+'><div style="flex:1"><b>'+st.emoji+' '+esc(st.label)+'</b>'+(st.exCustom?' <span class="muted" style="font-size:13px">· propio</span>':'')+'</div>'+
+    '<button class="btn sm" data-exgen="'+st.key+'">Generar</button><label class="btn sm ghost" style="cursor:pointer">Subir<input type="file" accept="image/*" data-exup="'+st.key+'" style="display:none"></label></div>'}).join('')||'<p class="muted">Este evento no tiene estilos de dibujo.</p>';
+  bindEvEx();
+}
+function bindEvEx(){
+  var id=A.editing.id,EX=window.__exsrc||null;
+  function exSet(key,url){EVS.forEach(function(x){if(x.key===key){x.ex=url;x.exCustom=true}});var im=$('#ex_'+key);if(im){im.src=url;im.style.visibility='visible'}}
+  function exSmall(dataUrl){return loadImg(dataUrl).then(function(img){var s=Math.min(1,480/Math.max(img.naturalWidth,img.naturalHeight));var c=mk(Math.round(img.naturalWidth*s),Math.round(img.naturalHeight*s));var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)})}
+  function exOne(key){
+    if(!EX)return Promise.reject(new Error('Primero elegí la foto base'));
+    return api('generateSample',A.token,key,EX,id).then(exSmall).then(function(d){return api('saveEventSample',A.token,id,key,d)}).then(function(u){exSet(key,u)});
+  }
+  if(EX&&$('#s_exinfo'))$('#s_exinfo').textContent='Foto cargada ✔︎';
+  var ph=$('#s_exphoto');if(ph)ph.onchange=function(){var f=ph.files[0];if(!f)return;downscale(f,1024,'image/jpeg',.9).then(function(d){EX=d;window.__exsrc=d;$('#s_exinfo').textContent='Foto cargada ✔︎'}).catch(function(e){toast(e.message)})};
+  $$('[data-exup]').forEach(function(inp){inp.onchange=function(){var f=inp.files[0];if(!f)return;var k=inp.getAttribute('data-exup');
+    downscale(f,480,'image/jpeg',.85).then(function(d){return api('saveEventSample',A.token,id,k,d)}).then(function(u){exSet(k,u);toast('Ejemplo guardado ✔︎')}).catch(function(e){toast(e.message)})}});
+  $$('[data-exgen]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-exgen');b.disabled=true;b.textContent='⏳';
+    exOne(k).then(function(){toast('Listo ✔︎')}).catch(function(e){toast(e.message)}).then(function(){b.disabled=false;b.textContent='Generar'})}});
+  var all=$('#s_exall');if(all)all.onclick=function(){
+    if(!EX){toast('Primero elegí la foto base');return}
+    var keys=EVS.map(function(x){return x.key}),i=0,fails=0;all.disabled=true;
+    (function next(){
+      if(i>=keys.length){all.disabled=false;all.textContent='✨ Generar todos los ejemplos';toast(fails?'Terminó con '+fails+' error(es). Reintentá los que faltan con “Generar”.':'Ejemplos listos ✔︎');return}
+      all.textContent='⏳ Generando '+(i+1)+' de '+keys.length+'…';
+      exOne(keys[i]).catch(function(){fails++}).then(function(){i++;next()});
+    })();
+  };
+}
 function renderPrompts(list){
   var b=$('#pr_box');if(!b)return;
-  b.innerHTML=list.map(function(p){return '<div style="margin:16px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">'+p.emoji+' '+esc(p.label)+(p.custom?' <span class="muted" style="font-size:13px">· editado</span>':'')+'</h3></div>'+
+  b.innerHTML=list.map(function(p){return '<div style="margin:16px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)"><h3 style="margin:0">'+p.emoji+' '+esc(p.label)+(p.custom?' <span class="muted" style="font-size:13px">· propio de este evento</span>':'')+'</h3>'+
     (p.full?'':'<p class="muted" style="margin:6px 0">Este estilo usa una descripción corta; el sistema le agrega solo las reglas de parecido y el formato.</p>')+
     '<textarea id="pr_'+p.key+'" spellcheck="false">'+esc(p.text)+'</textarea>'+
-    '<div class="row" style="margin-top:8px"><button class="btn sm" data-prsave="'+p.key+'">Guardar</button>'+(p.custom?'<button class="btn sm ghost" data-prreset="'+p.key+'">Volver al original</button>':'')+'</div></div>'}).join('');
-  $$('[data-prsave]').forEach(function(x){x.onclick=function(){var k=x.getAttribute('data-prsave');x.disabled=true;
-    api('savePrompt',A.token,k,$('#pr_'+k).value).then(function(l){renderPrompts(l);toast('Prompt guardado ✓')}).catch(function(e){x.disabled=false;toast(e.message)})}});
-  $$('[data-prreset]').forEach(function(x){x.onclick=function(){var k=x.getAttribute('data-prreset');x.disabled=true;
-    api('savePrompt',A.token,k,'').then(function(l){renderPrompts(l);toast('Prompt original restaurado')}).catch(function(e){x.disabled=false;toast(e.message)})}});
+    '<div class="row" style="margin-top:8px"><button class="btn sm" data-prsave="'+p.key+'">Guardar</button>'+(p.custom?'<button class="btn sm ghost" data-prreset="'+p.key+'">Volver al básico</button>':'')+'</div></div>'}).join('')||'<p class="muted">Este evento no tiene estilos de dibujo.</p>';
+  var id=A.editing.id;
+  function sv(k,txt,msg,x){x.disabled=true;api('saveEventPrompt',A.token,id,k,txt).then(function(l){EVS=l;renderPrompts(l);toast(msg)}).catch(function(e){x.disabled=false;toast(e.message)})}
+  $$('[data-prsave]').forEach(function(x){x.onclick=function(){var k=x.getAttribute('data-prsave');sv(k,$('#pr_'+k).value,'Prompt guardado ✓',x)}});
+  $$('[data-prreset]').forEach(function(x){x.onclick=function(){sv(x.getAttribute('data-prreset'),'','Prompt básico restaurado',x)}});
 }
 /* si el logo viene con fondo blanco (el iPhone a veces aplana la transparencia), se lo saco desde los bordes */
 function logoClean(d){return loadImg(d).then(function(img){
@@ -1415,7 +1452,6 @@ function logoClean(d){return loadImg(d).then(function(img){
   x.putImageData(id,0,0);return c.toDataURL('image/png');
 })}
 function bindSettings(){
-  api('getPrompts',A.token).then(renderPrompts).catch(function(e){var b=$('#pr_box');if(b)b.innerHTML='<div class="err">'+esc(e.message)+'</div>'});
   $('#s_save').onclick=function(){
     var b=$('#s_save');b.disabled=true;
     api('saveSettings',A.token,{apiKey:$('#s_key').value,model:$('#s_model').value.trim(),quality:$('#s_q').value,costImg:$('#s_cost').value.trim(),adminKey:$('#s_admin').value}).then(function(s){A.settings=s;toast('Ajustes guardados ✔︎');renderAdmin()}).catch(function(e){b.disabled=false;toast(e.message)});
@@ -1429,30 +1465,6 @@ function bindSettings(){
   };
   $('#s_test').onclick=function(){api('probarOpenAI',A.token).then(function(m){toast(m)}).catch(function(e){toast(e.message)})};
   $('#s_pinsave').onclick=function(){var v=$('#s_pin').value;api('saveSettings',A.token,{newPin:v}).then(function(){toast('PIN cambiado ✔︎');$('#s_pin').value=''}).catch(function(e){toast(e.message)})};
-  var EX=window.__exsrc||null;
-  function exSet(key,url){var st=A.settings.styles.filter(function(x){return x.key===key})[0];if(st)st.ex=url;var im=$('#ex_'+key);if(im){im.src=url;im.style.visibility='visible'}}
-  function exSmall(dataUrl){return loadImg(dataUrl).then(function(img){var s=Math.min(1,480/Math.max(img.naturalWidth,img.naturalHeight));var c=mk(Math.round(img.naturalWidth*s),Math.round(img.naturalHeight*s));var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)})}
-  function exOne(key){
-    var st=A.settings.styles.filter(function(x){return x.key===key})[0];
-    if(!EX)return Promise.reject(new Error('Primero elegí la foto base'));
-    var p=st&&st.raw?exSmall(EX):api('generateSample',A.token,key,EX).then(exSmall);
-    return p.then(function(d){return api('saveStyleSample',A.token,key,d)}).then(function(u){exSet(key,u)});
-  }
-  if(EX&&$('#s_exinfo'))$('#s_exinfo').textContent='Foto cargada ✔︎';
-  $('#s_exphoto').onchange=function(){var f=$('#s_exphoto').files[0];if(!f)return;downscale(f,1024,'image/jpeg',.9).then(function(d){EX=d;window.__exsrc=d;$('#s_exinfo').textContent='Foto cargada ✔︎'}).catch(function(e){toast(e.message)})};
-  $$('[data-exup]').forEach(function(inp){inp.onchange=function(){var f=inp.files[0];if(!f)return;var k=inp.getAttribute('data-exup');
-    downscale(f,480,'image/jpeg',.85).then(function(d){return api('saveStyleSample',A.token,k,d)}).then(function(u){exSet(k,u);toast('Ejemplo guardado ✔︎')}).catch(function(e){toast(e.message)})}});
-  $$('[data-exgen]').forEach(function(b){b.onclick=function(){var k=b.getAttribute('data-exgen');b.disabled=true;b.textContent='⏳';
-    exOne(k).then(function(){toast('Listo ✔︎')}).catch(function(e){toast(e.message)}).then(function(){b.disabled=false;b.textContent='Generar'})}});
-  $('#s_exall').onclick=function(){
-    if(!EX){toast('Primero elegí la foto base');return}
-    var b=$('#s_exall'),keys=A.settings.styles.filter(function(x){return x.key!=='photobooth'}).map(function(x){return x.key}),i=0,fails=0;b.disabled=true;
-    (function next(){
-      if(i>=keys.length){b.disabled=false;b.textContent='✨ Generar todos los ejemplos';toast(fails?'Terminó con '+fails+' error(es). Reintentá los que faltan con “Generar”.':'Ejemplos listos ✔︎');return}
-      b.textContent='⏳ Generando '+(i+1)+' de '+keys.length+'…';
-      exOne(keys[i]).catch(function(){fails++}).then(function(){i++;next()});
-    })();
-  };
   $('#s_logo').onchange=function(){var f=$('#s_logo').files[0];if(!f)return;
     downscale(f,500,'image/png').then(logoClean).then(function(d){return api('saveLogo',A.token,d)}).then(function(){return api('getSettings',A.token)}).then(function(s){A.settings=s;toast('Logo guardado ✔︎');renderAdmin()}).catch(function(e){toast(e.message)})};
 }
