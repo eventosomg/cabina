@@ -742,7 +742,7 @@ function startGenerate(){
 }
 function startRaw(){
   B.error='';B.step='working';renderBooth();
-  loadImg(B.selfieHi||B.selfie).then(function(img){
+  (B.ev.pb&&B.ev.pb.ai?api('pbEnhance',BOOT.ev,B.selfie,genSize()).then(loadImg).catch(function(e){toast('No pude retocar con IA: '+e.message);return loadImg(B.selfieHi||B.selfie)}):loadImg(B.selfieHi||B.selfie)).then(function(img){
     B.final=composeFinal(img);B.video=null;B.step='result';B.saved=null;renderBooth();
     return api('savePhoto',BOOT.ev,{name:B.name,style:B.style,email:B.email,image:B.final,video:null,videoExt:''}).then(function(s){B.saved=s;if(B.step==='result')renderBooth()});
   }).catch(function(e){B.error='No se pudo guardar en Drive: '+e.message;if(B.step==='result')renderBooth();else{B.step='options';renderBooth()}});
@@ -774,6 +774,8 @@ function renderPB(){
       '<div class="pbth" id="pbth">'+pbThumbs()+'</div>'+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
       '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">📸 ¡Empezar!</button><select id="pbdev" style="display:none;width:auto;max-width:240px"></select><button class="btn ghost" id="pbflip">🔄 Cámara</button><button class="btn ghost" id="pbcancel">Cancelar</button></div></div>';
+  }else if(B.step==='pbai'){
+    h='<div class="center"><div class="spinner"></div><h2>Retocando tus fotos con IA ✨</h2><p class="muted">Un momentito…</p></div>';
   }else if(B.step==='pbnative'){
     h='<div class="center"><h2>Foto '+Math.min(n+1,3)+' de 3</h2><p class="muted" style="max-width:520px">La cámara en vivo no está disponible en esta página, así que se abre la cámara del dispositivo para cada foto.</p>'+
       '<div class="pbth">'+pbThumbs()+'</div><label class="btn big">📸 Sacar foto<input id="pbfile" class="hide-file" type="file" accept="image/*" capture="user"></label>'+
@@ -849,7 +851,7 @@ function pbRun(){
   function next(){
     if(tok!==PB.run)return;
     var n=PB.shots.length;
-    if(n>=3){pbStopCam();pbReview();return}
+    if(n>=3){pbStopCam();pbAiThenReview();return}
     var tit=$('#pbtit'),st=$('#pbstage');if(tit)tit.textContent='Foto '+(n+1)+' de 3';if(st)st.style.aspectRatio=pbAspect(n);
     var c=gap;
     (function tick(){
@@ -868,6 +870,14 @@ function pbRun(){
     })();
   }
   next();
+}
+function pbAiThenReview(){
+  if(!(B.ev.pb&&B.ev.pb.ai)){pbReview();return}
+  B.step='pbai';renderPB();
+  Promise.all(PB.shots.map(function(cv,i){
+    var a=pbAspect(i),sz=a>1.25?'1536x1024':(a<0.8?'1024x1536':'1024x1024');
+    return api('pbEnhance',BOOT.ev,pbCrop(i,1024),sz).then(loadImg).then(function(im){var c=mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);return c}).catch(function(e){toast('No pude retocar la foto '+(i+1)+': '+e.message);return cv});
+  })).then(function(l){PB.shots=l;pbReview()});
 }
 function pbReview(){B.step='pbshow';PB.si=0;renderPB()}
 function pbSlideTimer(){
@@ -1064,7 +1074,7 @@ function linkFor(v,id){var e=evById(id);return e?prettyUrl(v,e):BOOT.base+'?v='+
 
 function renderAdmin(){
   var h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(null)+'<span class="muted" style="font-weight:400">Cabina IA</span></div>'+
-    '<div class="tabs"><div class="tab'+(A.tab==='events'?' on':'')+'" data-tab="events">🏠 Eventos</div><div class="tab'+(A.tab==='settings'?' on':'')+'" data-tab="settings">Ajustes</div><div class="tab" id="a_reload">⟳ Actualizar</div></div></div>';
+    '<div class="tabs"><div class="tab'+(A.tab==='events'?' on':'')+'" data-tab="events">🏠 Eventos</div><div class="tab'+(A.tab==='ai'?' on':'')+'" data-tab="ai">🎨 AI BOOTH</div><div class="tab'+(A.tab==='settings'?' on':'')+'" data-tab="settings">Ajustes</div><div class="tab" id="a_reload">⟳ Actualizar</div></div></div>';
   if(A.tab==='events')h+=viewEvents();
   else if(A.tab==='form')h+=viewForm();
   else if(A.tab==='gallery')h+=viewGallery();
@@ -1107,11 +1117,11 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['ej','🎨 Ejemplos'],['prompts','✏️ Prompts'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['prompt','✏️ Prompt'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['print','🖨 Impresión'],['envio','📧 Envío']];
+var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['prompt','✏️ Prompt'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío']];
 function applyMode(){
   var m=$('#f_mode').value,l=$('#f_layout').value,pb=m==='photobooth';
   var lw=$('#f_layoutw');if(lw)lw.style.display=pb?'':'none';
-  var show={estilos:!pb,prompt:!pb,firma:!pb,marcos:!pb||l==='frame',pb:pb&&l==='strip'};
+  var show={estilos:!pb,prompt:!pb,firma:!pb,ai:pb,marcos:!pb||l==='frame',pb:pb&&l==='strip'};
   $$('.stab[data-pg="f"]').forEach(function(t){var k=t.getAttribute('data-pk');t.style.display=(k in show&&!show[k])?'none':''});
   if(TABST.f in show&&!show[TABST.f]){TABST.f='datos';$$('.stab[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pk')==='datos')});$$('.pane[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')==='datos')})}
 }
@@ -1223,6 +1233,11 @@ function viewForm(){
     '<textarea id="f_pextra" maxlength="800" rows="6" placeholder="Ej: Fondo navideño con luces y copos de nieve. Todos con gorro de Papá Noel.">'+esc(e.promptExtra||'')+'</textarea>'+
     '<p class="muted">Se suman al prompt de los estilos con IA, solo en este evento. Las reglas de cada estilo (y no modificar las caras) siguen valiendo. El prompt completo de cada estilo se edita en Ajustes → Prompts.</p>'+
     '</div>'+paneOpen('f','pb')+pbPaneHtml(e)+
+    '</div>'+paneOpen('f','ai')+
+    '<h3 style="margin-top:4px">✨ AI en Photobooth</h3><p class="muted">Opcional. Si la prendés, cada foto se retoca con IA siguiendo tu prompt antes de entrar en la tira o el marco. Cada foto usa crédito de OpenAI y suma unos segundos de espera. Las caras no se modifican.</p>'+
+    '<label class="chk"><input type="checkbox" id="f_aion"'+(e.aiOn?' checked':'')+'> Retocar las fotos con IA</label>'+
+    '<label class="f">Prompt de IA para las fotos</label>'+
+    '<textarea id="f_aiprompt" maxlength="800" rows="6" placeholder="Ej: Fondo de fiesta con luces y globos dorados. Todos con anteojos de sol divertidos.">'+esc(e.aiPrompt||'')+'</textarea>'+
     '</div>'+paneOpen('f','print')+printPaneHtml(e)+
     '</div>'+paneOpen('f','envio')+
     '<h3 style="margin-top:4px">📧 Envío</h3><p class="muted">Cómo le llega la foto al invitado. Siempre puede escanear el QR de la cabina para bajarla al celular.</p>'+
@@ -1272,7 +1287,7 @@ function viewGallery(){
 }
 function viewSettings(){
   var s=A.settings;
-  return '<h2>Ajustes</h2>'+subTabs('s',SET_TABS)+paneOpen('s','openai')+'<div class="card">'+
+  return '<h2>'+(A.tab==='ai'?'AI BOOTH':'Ajustes')+'</h2>'+subTabs('s',SET_TABS.filter(function(t){return (t[0]==='ej'||t[0]==='prompts')===(A.tab==='ai')}))+paneOpen('s','openai')+'<div class="card">'+
     '<h3>Clave de OpenAI</h3>'+(s.hasKey?'<div class="ok">✅ Ya hay una clave guardada. Podés reemplazarla pegando otra.</div>':'<div class="err">Todavía no cargaste la clave.</div>')+
     '<input type="password" id="s_key" placeholder="sk-…  (pegá acá tu API key)" autocomplete="off">'+
     '<div class="grid g2"><div><label class="f">Modelo de imagen</label><input type="text" id="s_model" value="'+esc(s.model)+'"></div>'+
@@ -1295,7 +1310,7 @@ function viewSettings(){
     '<p class="muted">Link del panel: '+esc(s.base)+'</p></div></div>';
 }
 function bindAdmin(){
-  $$('.tab[data-tab]').forEach(function(t){t.onclick=function(){A.tab=t.getAttribute('data-tab');renderAdmin()}});
+  $$('.tab[data-tab]').forEach(function(t){t.onclick=function(){A.tab=t.getAttribute('data-tab');if(A.tab==='ai')TABST.s='ej';else if(A.tab==='settings')TABST.s='openai';renderAdmin()}});
   var rl=$('#a_reload');if(rl)rl.onclick=function(){goTop(BOOT.base)};
   $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;
     $$('.stab[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x===t)});
@@ -1308,7 +1323,7 @@ function bindAdmin(){
   var sg=$('#sgal');if(sg)sg.onclick=function(){adminAct('gal',A.summaryId,sg)};
   $$('[data-open]').forEach(function(im){im.onclick=function(){openLightbox(A.gallery.id,A.gallery.list,Number(im.getAttribute('data-open')))}});
   if(A.tab==='form')bindForm();
-  if(A.tab==='settings')bindSettings();
+  if(A.tab==='settings'||A.tab==='ai')bindSettings();
 }
 function evById(id){return A.events.filter(function(e){return e.id===id})[0]}
 function adminAct(act,id,btn){
@@ -1349,7 +1364,7 @@ function bindForm(){
     var name=$('#f_name').value.trim();
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,askEmail:$('#f_email').checked,makeVideo:$('#f_video').checked,promptExtra:$('#f_pextra').value.trim(),addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,makeVideo:$('#f_video').checked,promptExtra:$('#f_pextra').value.trim(),addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
     b.disabled=true;b.textContent='Guardando…';
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
