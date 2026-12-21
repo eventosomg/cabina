@@ -1313,7 +1313,7 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío']];
+var FORM_TABS=[['datos','📝 Datos'],['cam','📷 Cámara'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío']];
 function applyMode(){
   var m=$('#f_mode').value,l=$('#f_layout').value,pb=m==='photobooth';
   var lw=$('#f_layoutw');if(lw)lw.style.display=pb?'':'none';
@@ -1412,7 +1412,8 @@ function viewForm(){
     '<label class="f">Lugar</label><input type="text" id="f_place" maxlength="120" value="'+esc(e.place||'')+'" placeholder="Salón, dirección…">'+
     '<label class="f">Mensaje de bienvenida</label><input type="text" id="f_welcome" maxlength="140" value="'+esc(e.welcome||'')+'" placeholder="Ej: ¡Sacate una selfie y mirá cómo te dibujamos!">'+
     '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label>'+
-    '<h3 style="margin-top:18px">📷 Cámara de la cabina</h3><p class="muted">Elegí qué cámara usa la cabina (por ejemplo la del iPad). Abrí este editor desde el mismo equipo que vas a usar para ver sus cámaras. Se guarda con el evento y la cabina la usa sola al tocar “Abrir cabina”.</p>'+
+    '</div>'+paneOpen('f','cam')+
+    '<h3 style="margin-top:0">📷 Cámara de la cabina</h3><p class="muted">Elegí qué cámara usa la cabina (por ejemplo la del iPad). Abrí este editor desde el mismo equipo que vas a usar para ver sus cámaras. Se guarda con el evento y la cabina la usa sola al tocar “Abrir cabina”.</p>'+
     '<div id="f_camcur" class="muted"></div>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_camfind" type="button">🔍 Buscar cámaras de este equipo</button><button class="btn sm ghost" id="f_camauto" type="button">Automática (frontal)</button></div><div id="f_camlist"></div>'+
     '<label class="chk"><input type="checkbox" id="f_cammir"'+(e.camMirror!==false?' checked':'')+'> Espejar la imagen (para cámara frontal)</label>'+
@@ -1520,7 +1521,7 @@ function viewSettings(){
 function bindAdmin(){
   $$('.tab[data-tab]').forEach(function(t){t.onclick=function(){A.tab=t.getAttribute('data-tab');if(A.tab==='ai')TABST.s='ej';else if(A.tab==='settings')TABST.s='openai';renderAdmin()}});
   var rl=$('#a_reload');if(rl)rl.onclick=function(){goTop(BOOT.base)};
-  $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;
+  $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;if(g==='f'){if(k==='cam'){if(A.camPrevFn&&A.camSel&&A.camSel.id)A.camPrevFn(A.camSel.id)}else camPrevStop()}
     $$('.stab[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x===t)});
     $$('.pane[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')===k)})}});
   var nb=$('#newev');if(nb)nb.onclick=function(){A.editing=null;A.frameData=undefined;A.frameHData=undefined;A.tab='form';renderAdmin()};
@@ -1588,7 +1589,7 @@ function bindForm(){
     var camCur=function(){var c=$('#f_camcur');if(c)c.textContent=(A.camSel&&A.camSel.id)?('Cámara elegida: '+(A.camSel.label||'(sin nombre)')):'Cámara automática (frontal).'};
     var camPrev=function(id){var pv=$('#f_camprev');if(!pv)return;camPrevStop();if(!id){pv.style.display='none';return}
       navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id}},audio:false}).then(function(st){A.camStream=st;pv.srcObject=st;pv.style.display='block';pv.style.transform=$('#f_cammir').checked?'scaleX(-1)':'none'}).catch(function(){toast('No pude abrir esa cámara')})};
-    camCur();if(A.camSel&&A.camSel.id)camPrev(A.camSel.id);
+    camCur();A.camPrevFn=camPrev;if(TABST.f==='cam'&&A.camSel&&A.camSel.id)camPrev(A.camSel.id);
     cf.onclick=function(){
       if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Este navegador no permite elegir cámara');return}
       navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(st){st.getTracks().forEach(function(t){t.stop()});return navigator.mediaDevices.enumerateDevices()}).then(function(l){
