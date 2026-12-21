@@ -1097,13 +1097,21 @@ function prnNext(){
   PRN.busy=true;var j=PRN.q.shift();
   printNow(j[0],j[1],function(){setTimeout(function(){PRN.busy=false;prnNext()},8000)});
 }
+function prnAdj(){try{var c=JSON.parse(localStorage.getItem('omg_prn')||'null')||{};return {x:+c.x||0,y:+c.y||0}}catch(e){return {x:0,y:0}}}
+function prnTest(){
+  var c=mk(1200,1800),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1200,1800);
+  g.strokeStyle='#000';g.lineWidth=4;g.font='bold 34px sans-serif';g.fillStyle='#000';g.textAlign='center';
+  [0,600].forEach(function(ox,i){g.strokeRect(ox+30,30,540,1740);g.beginPath();g.moveTo(ox+300,30);g.lineTo(ox+300,1770);g.moveTo(ox+30,900);g.lineTo(ox+570,900);g.stroke();g.fillText('TIRA '+(i+1),ox+300,880)});
+  g.fillText('Prueba de centrado',600,60);
+  printUrl(c.toDataURL('image/jpeg',0.95),1);
+}
 function printNow(url,n,done){
   n=Math.max(1,Math.min(20,n||1));
   fetch(url).then(function(r){return r.blob()}).then(function(b){
     var u=URL.createObjectURL(b),f=document.createElement('iframe');
     f.style.cssText='position:fixed;left:-10000px;top:0;width:4in;height:6in;border:0';
-    var imgs='';for(var i=0;i<n;i++)imgs+='<img src="'+u+'">';
-    f.srcdoc='<!doctype html><html><head><style>@page{size:4in 6in;margin:0}html,body{margin:0;padding:0}img{display:block;width:4in;height:6in;object-fit:contain;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>'+imgs+'</body></html>';
+    var ad=prnAdj(),tr='translate('+(ad.x/300)+'in,'+(ad.y/300)+'in)',imgs='';for(var i=0;i<n;i++)imgs+='<div class="pg"><img src="'+u+'"></div>';
+    f.srcdoc='<!doctype html><html><head><style>@page{size:4in 6in;margin:0}html,body{margin:0;padding:0}.pg{width:4in;height:6in;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;width:4in;height:6in;object-fit:contain;transform:'+tr+'}</style></head><body>'+imgs+'</body></html>';
     f.onload=function(){
       var im=f.contentDocument.images,left=im.length;
       function go(){
@@ -1353,7 +1361,10 @@ function printPaneHtml(e){
   return '<h3 style="margin-top:4px">🖨 Impresión</h3><label class="chk"><input type="checkbox" id="f_printon"'+(pon?' checked':'')+'> Este evento tiene impresión</label><p class="muted">Si lo desactivás, el invitado no ve el botón Imprimir, ni las copias, ni la hoja para imprimir.</p><div id="f_printopts" style="'+(pon?'':'display:none')+'"><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. La impresora se elige en la ventana de impresión del navegador.</p>'+
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
-    '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p></div>';
+    '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>'+
+    '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1200 × 1800): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Ej.: si salen corridas a la izquierda, probá 8.</p>'+
+    '<div class="grid g2"><div><label class="f">Horizontal (px)</label><input type="number" id="f_prnx" step="2" value="'+prnAdj().x+'"></div><div><label class="f">Vertical (px)</label><input type="number" id="f_prny" step="2" value="'+prnAdj().y+'"></div></div>'+
+    '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_prntest" type="button">🖨 Imprimir hoja de prueba</button></div></div>';
 }
 function pbDetect(im){
   var w=200,h=600,c=mk(w,h),x=c.getContext('2d');x.drawImage(im,0,0,w,h);
@@ -1591,6 +1602,7 @@ function bindForm(){
   fh.onchange=function(){if(!fh.files[0])return;downscale(fh.files[0],1800,'image/png').then(function(d){A.frameHData=d;var p=$('#f_prevh');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)})};
   var rmh=$('#f_rmframeh');if(rmh)rmh.onclick=function(){A.frameHData=null;$('#f_prevh').style.display='none';toast('El marco horizontal se quita al guardar')};
   var rm=$('#f_rmframe');if(rm)rm.onclick=function(){A.frameData=null;var p=$('#f_prev');p.style.display='none';toast('El marco se quita al guardar')};
+  var prx=$('#f_prnx'),pry=$('#f_prny');if(prx&&pry){var sv=function(){try{localStorage.setItem('omg_prn',JSON.stringify({x:+prx.value||0,y:+pry.value||0}))}catch(e){}};prx.oninput=sv;pry.oninput=sv;$('#f_prntest').onclick=function(){sv();prnTest()}}
   var pon=$('#f_printon');if(pon)pon.addEventListener('change',function(){var o=$('#f_printopts');if(o)o.style.display=pon.checked?'':'none'});
   if(A.editing&&A.editing.id){
     ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','printon:printOn'].forEach(function(s){
