@@ -31,7 +31,12 @@ label.f{display:block;font-size:14px;opacity:.9;margin:12px 0 5px;font-weight:60
 input[type=text],input[type=password],input[type=email],input[type=datetime-local],input[type=number],select,textarea{width:100%;min-height:52px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.28);color:#fff;font-size:17px;outline:none}
 input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 .chk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);margin:6px 0;font-size:16px}
-.chk input{width:22px;height:22px;accent-color:#ff3d9a}
+.chk{flex-direction:row-reverse;justify-content:space-between;cursor:pointer}
+.chk input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:99px;background:rgba(255,255,255,.28);position:relative;cursor:pointer;transition:background .2s;outline:none;-webkit-tap-highlight-color:transparent}
+.chk input[type=checkbox]::after{content:'';position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.35);transition:transform .2s}
+.chk input[type=checkbox]:checked{background:#34c759}
+.chk input[type=checkbox]:checked::after{transform:translateX(20px)}
+.chk input[type=checkbox]:disabled{opacity:.5}
 .kbar{position:fixed;left:10px;bottom:10px;z-index:40;display:flex;gap:8px}
 .kbar{opacity:.6}
 .kbar button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:9px 14px;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px);opacity:.85}
@@ -741,7 +746,7 @@ function composeFinal(img,maxW){
 /* ======================================================
    PHOTOBOOTH: 3 fotos -> tira 600x1800 -> hoja 1200x1800 con 2 tiras
    ====================================================== */
-var PB={stream:null,shots:[],facing:'user',run:0,si:0,stripUrl:'',sheetUrl:''};
+var PB={stream:null,shots:[],facing:'user',run:0,si:0,stripUrl:'',sheetUrl:'',dev:(function(){try{return localStorage.getItem('pbdev')||''}catch(e){return ''}})()};
 function pbSlot(i){return B.ev.pb.slots[Math.min(i,2)]}
 function pbAspect(i){var s=pbSlot(i);return (s.w*600)/(s.h*1800)}
 function pbBegin(){pbStopCam();PB.shots=[];PB.si=0;B.error='';B.step='pbcam';renderPB()}
@@ -756,7 +761,7 @@ function renderPB(){
       '<div class="pbstage" id="pbstage" style="aspect-ratio:'+pbAspect(Math.min(n,2))+'"><video id="pbv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video><div class="pbov" id="pbov"></div><div class="pbflash" id="pbflash"></div></div>'+
       '<div class="pbth" id="pbth">'+pbThumbs()+'</div>'+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
-      '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">📸 ¡Empezar!</button><button class="btn ghost" id="pbflip">🔄 Cámara</button><button class="btn ghost" id="pbcancel">Cancelar</button></div></div>';
+      '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">📸 ¡Empezar!</button><select id="pbdev" style="display:none;width:auto;max-width:240px"></select><button class="btn ghost" id="pbflip">🔄 Cámara</button><button class="btn ghost" id="pbcancel">Cancelar</button></div></div>';
   }else if(B.step==='pbnative'){
     h='<div class="center"><h2>Foto '+Math.min(n+1,3)+' de 3</h2><p class="muted" style="max-width:520px">La cámara en vivo no está disponible en esta página, así que se abre la cámara del dispositivo para cada foto.</p>'+
       '<div class="pbth">'+pbThumbs()+'</div><label class="btn big">📸 Sacar foto<input id="pbfile" class="hide-file" type="file" accept="image/*" capture="user"></label>'+
@@ -782,7 +787,8 @@ function bindPB(){
   if(B.step==='pbcam'){
     pbOpenCam();
     $('#pbgo').onclick=function(){if(!PB.stream){toast('Esperá que se prenda la cámara');return}pbRun()};
-    $('#pbflip').onclick=function(){PB.facing=PB.facing==='user'?'environment':'user';pbStopCam();renderPB()};
+    $('#pbflip').onclick=function(){PB.dev='';try{localStorage.removeItem('pbdev')}catch(e){}PB.facing=PB.facing==='user'?'environment':'user';pbStopCam();renderPB()};
+    $('#pbdev').onchange=function(){PB.dev=this.value;try{localStorage.setItem('pbdev',PB.dev)}catch(e){}pbStopCam();renderPB()};
   }
   var f=$('#pbfile');if(f)f.onchange=function(){
     if(!f.files||!f.files[0])return;
@@ -803,9 +809,21 @@ function bindPB(){
 function pbOpenCam(){
   var v=$('#pbv'),tok=++PB.run;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){pbFallback();return}
-  navigator.mediaDevices.getUserMedia({video:{facingMode:PB.facing,width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(s){
+  function ask(useDev){
+    var vc={width:{ideal:1920},height:{ideal:1080}};
+    if(useDev&&PB.dev)vc.deviceId={exact:PB.dev};else vc.facingMode=PB.facing;
+    return navigator.mediaDevices.getUserMedia({video:vc,audio:false});
+  }
+  ask(true).catch(function(){if(PB.dev){PB.dev='';try{localStorage.removeItem('pbdev')}catch(e){}return ask(false)}throw 0}).then(function(s){
     if(tok!==PB.run||B.step!=='pbcam'){s.getTracks().forEach(function(t){t.stop()});return}
     PB.stream=s;v.srcObject=s;var p=v.play();if(p&&p.catch)p.catch(function(){});
+    var cur=(s.getVideoTracks()[0]&&s.getVideoTracks()[0].getSettings().deviceId)||'';
+    if(navigator.mediaDevices.enumerateDevices)navigator.mediaDevices.enumerateDevices().then(function(l){
+      var cams=l.filter(function(d){return d.kind==='videoinput'}),sel=$('#pbdev');
+      if(!sel||cams.length<2||tok!==PB.run)return;
+      sel.innerHTML=cams.map(function(d,i){return '<option value="'+esc(d.deviceId)+'"'+(d.deviceId===cur?' selected':'')+'>'+esc(d.label||('Cámara '+(i+1)))+'</option>'}).join('');
+      sel.style.display='';
+    }).catch(function(){});
   }).catch(function(){if(tok===PB.run)pbFallback()});
 }
 function pbFallback(){pbStopCam();B.step='pbnative';renderPB()}
@@ -815,7 +833,7 @@ function pbSnap(){
 }
 function pbRun(){
   var tok=++PB.run,gap=Math.max(1,Math.round(B.ev.pb.gap||3));
-  $('#pbgo').style.display='none';$('#pbflip').style.display='none';$('#pbcancel').style.display='none';
+  $('#pbgo').style.display='none';$('#pbflip').style.display='none';$('#pbdev').style.display='none';$('#pbcancel').style.display='none';
   function next(){
     if(tok!==PB.run)return;
     var n=PB.shots.length;
@@ -1069,7 +1087,7 @@ function pbDefSlots(){return [{x:.08,y:.03,w:.84,h:.28},{x:.08,y:.35,w:.84,h:.28
 function pbPaneHtml(e){
   var sec=function(id,v){var o='';for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+' s</option>';return '<select id="'+id+'">'+o+'</select>'};
   return '<h3 style="margin-top:4px">📸 Modo Photobooth (3 fotos en tira)</h3>'+
-    '<p class="muted">Se activa tildando “Photobooth (3 fotos en tira)” en la pestaña Estilos. Saca 3 fotos con cuenta regresiva, las acomoda en una tira de 600 × 1800 y arma una hoja de 1200 × 1800 con 2 tiras para imprimir. La cámara en vivo anda desde la página externa de la cabina.</p>'+
+    '<p class="muted">Se activa prendiendo “Photobooth (3 fotos en tira)” en la pestaña Estilos. Saca 3 fotos con cuenta regresiva, las acomoda en una tira de 600 × 1800 y arma una hoja de 1200 × 1800 con 2 tiras para imprimir. La cámara en vivo anda desde la página externa de la cabina.</p>'+
     '<label class="f">Diseño de la tira (PNG de 600 × 1800 con los espacios de las fotos transparentes)</label>'+
     '<input type="file" id="f_tira" accept="image/png">'+
     '<div class="row" style="margin:10px 0"><button class="btn sm ghost" type="button" id="pb_auto">✨ Detectar huecos</button><button class="btn sm ghost" type="button" id="pb_reset">Restablecer posiciones</button>'+((e.hasTira)?'<button class="btn sm ghost" type="button" id="pb_rm">Quitar diseño</button>':'')+'</div>'+
@@ -1151,7 +1169,7 @@ function viewForm(){
     '<label class="chk"><input type="checkbox" id="f_email"'+(e.askEmail!==false?' checked':'')+'> Pedir el email para mandarle el dibujo</label>'+
     '<label class="chk"><input type="checkbox" id="f_shname"'+(e.showName!==false?' checked':'')+'> 👤 Pedir el nombre al invitado</label>'+
     '<label class="chk"><input type="checkbox" id="f_shmsg"'+(e.showMsg!==false?' checked':'')+'> 💬 Pedir un mensaje corto</label>'+
-    '<label class="chk"><input type="checkbox" id="f_video"'+(e.makeVideo!==false?' checked':'')+'> 🎬 Hacer el video del dibujo (si lo destildás, la foto sale directo, sin animación)</label>'+
+    '<label class="chk"><input type="checkbox" id="f_video"'+(e.makeVideo!==false?' checked':'')+'> 🎬 Hacer el video del dibujo (si lo apagás, la foto sale directo, sin animación)</label>'+
     '</div>'+paneOpen('f','marcos')+
     '<label class="f">Marco vertical (PNG con transparencia). Se usa en los dibujos y en las fotos verticales</label>'+
     '<input type="file" id="f_frame" accept="image/png">'+
