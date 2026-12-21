@@ -1354,7 +1354,7 @@ function hookSave(root,evId){
     };
   });
 }
-function openLightbox(evId,list,start,noDl){
+function openLightbox(evId,list,start,noDl,noSheet){
   var idx=start,d=document.createElement('div'),tx=null;
   d.className='lbx';
   function close(){document.removeEventListener('keydown',key);d.remove()}
@@ -1365,7 +1365,7 @@ function openLightbox(evId,list,start,noDl){
     d.innerHTML='<div class="muted" style="flex:none;text-align:center">'+(idx+1)+' / '+list.length+(p.name?' · '+esc(p.name):'')+'</div>'+
       '<div class="pic"><img data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,1600)+'" alt="">'+(list.length>1?'<button class="nv l" id="lprev" aria-label="Anterior">‹</button><button class="nv r" id="lnext" aria-label="Siguiente">›</button>':'')+'</div>'+
       '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar</a>')+
-      (p.sheetId?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Video</a>':''))+
+      (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Video</a>':''))+
       '<button class="btn ghost" id="lbx">← Volver a la galería</button></div>';
     d.querySelector('#lbx').onclick=close;
     var pv=d.querySelector('#lprev'),nx=d.querySelector('#lnext');if(pv)pv.onclick=function(){go(-1)};if(nx)nx.onclick=function(){go(1)};
@@ -1384,7 +1384,7 @@ function bootGal(){
     if(r.off){$app.innerHTML='<div class="center">'+(g.showLogo===false?'':'<div class="brand" style="margin-bottom:12px">'+brandHtml(g.logo||r.logo)+'</div>')+'<h2>'+esc(g.title||r.evName)+'</h2><p class="muted">La galería de este evento no está disponible.</p></div>';return}
     $app.innerHTML='<div style="padding:16px;max-width:1200px;margin:0 auto">'+(g.showLogo===false?'':'<div class="brand" style="justify-content:center;margin-bottom:8px">'+brandHtml(g.logo||r.logo)+'</div>')+'<h2 style="text-align:center;margin:0">'+esc(g.title||r.evName)+'</h2>'+
       (n?'<p class="muted" style="text-align:center">'+(g.subtitle?esc(g.subtitle):(g.showCount===false?'':n+' fotos · ')+(g.allowDl===false?'tocá una para verla':'tocá una para verla y descargarla'))+'</p><div class="pgal">'+r.list.map(function(p,i){return '<img data-open="'+i+'" data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,800)+'" alt="">'}).join('')+'</div>':'<p class="muted" style="text-align:center;margin-top:30px">Todavía no hay fotos. ¡Volvé en un ratito!</p>')+'</div>';
-    $$('[data-open]').forEach(function(im){im.onclick=function(){openLightbox(BOOT.ev,cur.list,Number(im.getAttribute('data-open')),(cur.gal||{}).allowDl===false)}});
+    $$('[data-open]').forEach(function(im){im.onclick=function(){openLightbox(BOOT.ev,cur.list,Number(im.getAttribute('data-open')),(cur.gal||{}).allowDl===false,true)}});
   }
   function load(first){
     api('publicPhotos',BOOT.ev).then(function(r){if(first||r.list.length!==n)draw(r)}).catch(function(e){if(first)$app.innerHTML='<div class="center"><div class="err">'+esc(e.message)+'</div></div>'});
