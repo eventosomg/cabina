@@ -1143,7 +1143,7 @@ function beep(f,d,v){try{var A=window.AudioContext||window.webkitAudioContext;if
 function beepTick(){beep(880,0.16)}
 function beepShot(){beep(1320,0.14,0.45);setTimeout(function(){beep(1760,0.28,0.45)},130)}
 document.addEventListener('pointerdown',function(){try{if(BEEP.c&&BEEP.c.state==='suspended')BEEP.c.resume();else if(!BEEP.c)beep(20,0.01,0.0001)}catch(e){}},true);
-function prnAdj(){try{var c=JSON.parse(localStorage.getItem('omg_prn')||'null')||{};return {x:+c.x||0,y:+c.y||0}}catch(e){return {x:0,y:0}}}
+function prnAdj(){try{var c=JSON.parse(localStorage.getItem('omg_prn')||'null');if(!c)return {x:8,y:0};return {x:+c.x||0,y:+c.y||0}}catch(e){return {x:8,y:0}}}
 function prnTest(){
   var c=mk(1200,1800),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1200,1800);
   g.strokeStyle='#000';g.lineWidth=4;g.font='bold 34px sans-serif';g.fillStyle='#000';g.textAlign='center';
@@ -1408,7 +1408,7 @@ function printPaneHtml(e){
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
     '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>'+
-    '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1200 × 1800): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Ej.: si salen corridas a la izquierda, probá 8.</p>'+
+    '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1200 × 1800): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Viene en 8 de fábrica (corrige el corrimiento de la DNP DS-RX1); si el equipo no lo necesita, poné 0.</p>'+
     '<div class="grid g2"><div><label class="f">Horizontal (px)</label><input type="number" id="f_prnx" step="2" value="'+prnAdj().x+'"></div><div><label class="f">Vertical (px)</label><input type="number" id="f_prny" step="2" value="'+prnAdj().y+'"></div></div>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_prntest" type="button">🖨 Imprimir hoja de prueba</button>'+
     '<a class="btn sm ghost" id="f_prnwin" href="ms-settings:printers" style="text-decoration:none">⚙️ Abrir impresoras de Windows</a></div>'+
