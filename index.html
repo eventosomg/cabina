@@ -1747,7 +1747,7 @@ function viewForm(){
     '<h3 style="margin-top:4px">✨ AI en Photobooth</h3><p class="muted">Opcional. Si la prendés, cada foto se retoca con IA siguiendo tu prompt antes de entrar en la tira o el marco. Cada foto usa crédito de OpenAI y suma unos segundos de espera. Las caras no se modifican.</p>'+
     '<label class="chk"><input type="checkbox" id="f_aion"'+(e.aiOn?' checked':'')+'> Retocar las fotos con IA</label>'+
     '<label class="f">Prompt de IA para las fotos</label>'+
-    '<textarea id="f_aiprompt" maxlength="800" rows="6" placeholder="Ej: Fondo de fiesta con luces y globos dorados. Todos con anteojos de sol divertidos.">'+esc(e.aiPrompt||'')+'</textarea>'+
+    '<textarea id="f_aiprompt" maxlength="6000" rows="6" placeholder="Ej: Fondo de fiesta con luces y globos dorados. Todos con anteojos de sol divertidos.">'+esc(e.aiPrompt||'')+'</textarea>'+
     '</div>'+paneOpen('f','print')+printPaneHtml(e)+
     '</div>'+paneOpen('f','envio')+
     '<h3 style="margin-top:4px">📧 Envío</h3><p class="muted">Cómo le llega la foto al invitado. Siempre puede escanear el QR de la cabina para bajarla al celular.</p>'+
@@ -2000,7 +2000,7 @@ function renderPrompts(list){
     (p.full?'':'<p class="muted" style="margin:6px 0">Este estilo usa una descripción corta; el sistema le agrega solo las reglas de parecido y el formato.</p>')+
     '<textarea id="pr_'+p.key+'" spellcheck="false">'+esc(p.text)+'</textarea>'+
     '<div class="row" style="margin-top:8px"><button class="btn sm" data-prsave="'+p.key+'">Guardar</button>'+(p.custom?'<button class="btn sm ghost" data-prreset="'+p.key+'">Volver al básico</button>':'')+'</div>'+
-    (p.key==='marcoia'?'<label class="f" style="margin-top:14px">➕ Segundo prompt (se suma al básico)</label><textarea id="pe_'+p.key+'" maxlength="800" rows="4" spellcheck="false" placeholder="Ej: Agregá decoración navideña: luces, gorros de Papá Noel y nieve. Mantené las caras idénticas.">'+esc(p.extra||'')+'</textarea><div class="row" style="margin-top:8px"><button class="btn sm" data-pesave="'+p.key+'">Guardar segundo prompt</button></div>':'')+'</div>'}).join('')||'<p class="muted">Este evento no tiene estilos de dibujo.</p>';
+    (p.key==='marcoia'?'<label class="f" style="margin-top:14px">➕ Segundo prompt (se suma al básico)</label><textarea id="pe_'+p.key+'" maxlength="6000" rows="4" spellcheck="false" placeholder="Ej: Agregá decoración navideña: luces, gorros de Papá Noel y nieve. Mantené las caras idénticas.">'+esc(p.extra||'')+'</textarea><div class="row" style="margin-top:8px"><button class="btn sm" data-pesave="'+p.key+'">Guardar segundo prompt</button></div>':'')+'</div>'}).join('')||'<p class="muted">Este evento no tiene estilos de dibujo.</p>';
   var id=A.editing.id;
   function sv(k,txt,msg,x){x.disabled=true;api('saveEventPrompt',A.token,id,k,txt).then(function(l){EVS=l;renderPrompts(l);toast(msg)}).catch(function(e){x.disabled=false;toast(e.message)})}
   $$('[data-prsave]').forEach(function(x){x.onclick=function(){var k=x.getAttribute('data-prsave');sv(k,$('#pr_'+k).value,'Prompt guardado ✓',x)}});
