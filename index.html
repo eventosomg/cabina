@@ -674,6 +674,7 @@ function sigPrevInit(){
   ['f_sig1','f_sig2','f_sigfont','f_sigcol','f_sigon'].forEach(function(id){var el=$('#'+id);if(el){el.oninput=up;el.onchange=up}});
   up();
 }
+function printOk(){return !(B&&B.ev&&B.ev.pb&&B.ev.pb.print===false)}
 function guestUrl(){return prettyUrl('guest',B.ev||{id:BOOT.ev})}
 function genSize(){
   var F=curFrame();if(F){var ar=F.naturalWidth/F.naturalHeight;if(ar<0.8)return '1024x1536';if(ar>1.25)return '1536x1024';return '1024x1024'}
@@ -719,13 +720,13 @@ function renderBooth(){
       (s?(saveBtnHtml(s.imageId,'Guardar en Fotos')||'<a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar foto</a>')+(s.videoId?(saveBtnHtml(s.videoId,'Guardar video en Fotos','ghost')||'<a class="btn ghost" href="'+dlUrl(s.videoId)+'" target="_top">🎬 Descargar video</a>'):''):'<button class="btn" disabled>Guardando… ⏳</button>')+
       (B.video?'<button class="btn ghost" id="seevid">▶︎ Ver video</button>':'')+
       '</div>'+
-      (B.mode==='kiosk'?'<div class="row" style="justify-content:center;align-items:center;margin:0 0 14px"><label class="muted" for="aicop">Copias</label><select id="aicop" style="width:auto">'+(function(){var o='',v=(B.ev.pb&&B.ev.pb.copies)||1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return o})()+'</select><button class="btn ghost" id="aiprint">🖨 Imprimir</button></div>':'')+
+      (B.mode==='kiosk'&&printOk()?'<div class="row" style="justify-content:center;align-items:center;margin:0 0 14px"><label class="muted" for="aicop">Copias</label><select id="aicop" style="width:auto">'+(function(){var o='',v=(B.ev.pb&&B.ev.pb.copies)||1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return o})()+'</select><button class="btn ghost" id="aiprint">🖨 Imprimir</button></div>':'')+
       (s&&B.mode==='kiosk'?'<div><div class="qr">'+qrSvg(s.url)+'</div><p class="muted" style="margin-top:8px">Escaneá para llevarte la foto y el video en tu celular</p></div>':'')+
       (s&&s.mailed?'<div class="ok">📧 Te lo mandamos por mail</div>':'')+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
       '<button class="btn ghost" id="again" style="margin-top:14px">Hacer otro dibujo</button></div>';
     if(B.mode==='kiosk')B.idle=setTimeout(resetBooth,s?120000:240000);
-    if(B.mode==='kiosk'&&B.ev.pb&&B.ev.pb.auto&&B.autoFor!==B.final){B.autoFor=B.final;var fin=B.final;setTimeout(function(){printUrl(fin,(B.ev.pb&&B.ev.pb.copies)||1)},900)}
+    if(B.mode==='kiosk'&&printOk()&&B.ev.pb&&B.ev.pb.auto&&B.autoFor!==B.final){B.autoFor=B.final;var fin=B.final;setTimeout(function(){printUrl(fin,(B.ev.pb&&B.ev.pb.copies)||1)},900)}
   }
   $app.innerHTML=h;
   bindBooth();
@@ -859,8 +860,8 @@ function renderPB(){
   }else if(B.step==='pbresult'){
     var s=B.saved;
     h='<div class="center" style="padding:16px"><h2>¡Quedó genial! 🎉</h2><img class="final" style="max-height:58vh;width:auto" src="'+PB.stripUrl+'" alt="Tu tira">'+
-      '<div class="row" style="justify-content:center;margin:18px 0">'+(s?(saveBtnHtml(s.imageId,'Guardar en Fotos')||'<a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar tira</a>')+(s.sheetId?'<a class="btn ghost" href="'+dlUrl(s.sheetId)+'" target="_top">🖨 Hoja para imprimir (2 tiras)</a>':''):'<button class="btn" disabled>Guardando… ⏳</button>')+'</div>'+
-      '<div class="row" style="justify-content:center;align-items:center;margin:0 0 14px"><label class="muted" for="pbcop">Copias</label><select id="pbcop" style="width:auto">'+(function(){var o='',v=PB.copies||B.ev.pb.copies||1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return o})()+'</select><button class="btn" id="pbprint">🖨 Imprimir</button></div>'+
+      '<div class="row" style="justify-content:center;margin:18px 0">'+(s?(saveBtnHtml(s.imageId,'Guardar en Fotos')||'<a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar tira</a>')+(s.sheetId&&printOk()?'<a class="btn ghost" href="'+dlUrl(s.sheetId)+'" target="_top">🖨 Hoja para imprimir (2 tiras)</a>':''):'<button class="btn" disabled>Guardando… ⏳</button>')+'</div>'+
+      (printOk()?'<div class="row" style="justify-content:center;align-items:center;margin:0 0 14px"><label class="muted" for="pbcop">Copias</label><select id="pbcop" style="width:auto">'+(function(){var o='',v=PB.copies||B.ev.pb.copies||1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return o})()+'</select><button class="btn" id="pbprint">🖨 Imprimir</button></div>':'')+
       (s&&B.mode==='kiosk'?'<div><div class="qr">'+qrSvg(s.url)+'</div><p class="muted" style="margin-top:8px">Escaneá para llevarte tu tira en el celular</p></div>':'')+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
       '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="pbagain">Sacar otra tira</button><button class="btn ghost" id="pbhome">Inicio</button></div></div>';
@@ -990,7 +991,7 @@ function printUrl(url,n){
 }
 function pbFinish(){
   var out=pbCompose();PB.stripUrl=out.strip;PB.sheetUrl=out.sheet;B.saved=null;B.error='';B.step='pbresult';PB.copies=B.ev.pb.copies||1;renderPB();
-  if(B.ev.pb.auto)setTimeout(function(){pbPrint(PB.copies)},700);
+  if(printOk()&&B.ev.pb.auto)setTimeout(function(){pbPrint(PB.copies)},700);
   api('savePhoto',BOOT.ev,{name:'',style:'photobooth',email:'',image:out.strip,sheet:out.sheet,video:null,videoExt:''}).then(function(s){B.saved=s;if(B.step==='pbresult')renderPB()}).catch(function(e){B.error='No se pudo guardar en Drive: '+e.message;if(B.step==='pbresult')renderPB()});
 }
 function playAndSave(img){
@@ -1216,10 +1217,11 @@ function pbPaneHtml(e){
     '';
 }
 function printPaneHtml(e){
-  return '<h3 style="margin-top:4px">🖨 Impresión</h3><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. La impresora se elige en la ventana de impresión del navegador.</p>'+
+  var pon=e.printOn!==false;
+  return '<h3 style="margin-top:4px">🖨 Impresión</h3><label class="chk"><input type="checkbox" id="f_printon"'+(pon?' checked':'')+'> Este evento tiene impresión</label><p class="muted">Si lo desactivás, el invitado no ve el botón Imprimir, ni las copias, ni la hoja para imprimir.</p><div id="f_printopts" style="'+(pon?'':'display:none')+'"><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. La impresora se elige en la ventana de impresión del navegador.</p>'+
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
-    '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>';
+    '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p></div>';
 }
 function pbDetect(im){
   var w=200,h=600,c=mk(w,h),x=c.getContext('2d');x.drawImage(im,0,0,w,h);
@@ -1312,6 +1314,13 @@ function viewForm(){
     '</div>'+paneOpen('f','envio')+
     '<h3 style="margin-top:4px">📧 Envío</h3><p class="muted">Cómo le llega la foto al invitado. Siempre puede escanear el QR de la cabina para bajarla al celular.</p>'+
     '<label class="chk"><input type="checkbox" id="f_email"'+(e.askEmail!==false?' checked':'')+'> Pedir el email para mandarle la foto</label>'+
+    '<h3 style="margin-top:18px">✉️ Personalizar el mail</h3><p class="muted">Lo que recibe el invitado. Si dejás un campo vacío se usa el texto de siempre (se ve de ejemplo en gris). Podés usar <b>{evento}</b> y se reemplaza por el nombre del evento.</p>'+
+    '<label class="f">Nombre del remitente</label><input type="text" id="f_mfrom" maxlength="60" value="'+esc(e.mailFrom||'')+'" placeholder="OMG Photobooth">'+
+    '<label class="f">Asunto</label><input type="text" id="f_msubj" maxlength="120" value="'+esc(e.mailSubject||'')+'" placeholder="Tu foto de {evento} ✨">'+
+    '<label class="f">Título del mail</label><input type="text" id="f_mtitle" maxlength="120" value="'+esc(e.mailTitle||'')+'" placeholder="¡Acá está tu foto!">'+
+    '<label class="f">Mensaje</label><textarea id="f_mbody" maxlength="800" rows="4" placeholder="Te la dejamos adjunta. También podés descargarla desde este link:">'+esc(e.mailBody||'')+'</textarea>'+
+    '<div class="grid g2"><div><label class="f">Texto del botón</label><input type="text" id="f_mbtn" maxlength="40" value="'+esc(e.mailBtn||'')+'" placeholder="Ver y descargar"></div>'+
+    '<div><label class="f">Pie del mail</label><input type="text" id="f_mfoot" maxlength="160" value="'+esc(e.mailFooter||'')+'" placeholder="OMG Photobooth · WhatsApp 11 7109-1586"></div></div>'+
     '</div>'+paneOpen('f','ej')+
     '<h3 style="margin-top:4px">🖼️ Ejemplos de este evento</h3><p class="muted">Las fotitos que ve el invitado al elegir estilo. Cada evento arranca con los ejemplos básicos; acá los cambiás solo para este evento.</p>'+
     (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los ejemplos.</p>':
@@ -1431,8 +1440,9 @@ function bindForm(){
   fh.onchange=function(){if(!fh.files[0])return;downscale(fh.files[0],1800,'image/png').then(function(d){A.frameHData=d;var p=$('#f_prevh');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)})};
   var rmh=$('#f_rmframeh');if(rmh)rmh.onclick=function(){A.frameHData=null;$('#f_prevh').style.display='none';toast('El marco horizontal se quita al guardar')};
   var rm=$('#f_rmframe');if(rm)rm.onclick=function(){A.frameData=null;var p=$('#f_prev');p.style.display='none';toast('El marco se quita al guardar')};
+  var pon=$('#f_printon');if(pon)pon.addEventListener('change',function(){var o=$('#f_printopts');if(o)o.style.display=pon.checked?'':'none'});
   if(A.editing&&A.editing.id){
-    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto'].forEach(function(s){
+    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','printon:printOn'].forEach(function(s){
       var id=s.split(':')[0],key=s.split(':')[1],el=$('#f_'+id);if(!el)return;
       el.addEventListener('change',function(){
         var v=el.checked;el.disabled=true;
@@ -1449,7 +1459,7 @@ function bindForm(){
     var name=$('#f_name').value.trim();
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
     b.disabled=true;b.textContent='Guardando…';var keepTab=TABST.f;
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
