@@ -350,14 +350,16 @@ function runDrawing(canvas,drawImg,frameImg,sigFn,pic){
     var color=mk(W,H),cx0=color.getContext('2d');cx0.fillStyle='#fff';cx0.fillRect(0,0,W,H);var pa=pic||{x:0,y:0,w:W,h:H};drawCoverClip(cx0,drawImg,pa.x,pa.y,pa.w,pa.h);
 
     /* 1) trazos a partir del dibujo */
-    var aw=360,ah=Math.round(360*H/W),small=mk(aw,ah);
+    var aw=480,ah=Math.round(480*H/W),small=mk(aw,ah);
     small.getContext('2d').drawImage(color,0,0,aw,ah);
     var paths=[],detail=[],dd=0;
     try{
       paths=extractStrokes(small,aw,ah,0.09);
       if(paths.length<8)paths=extractStrokes(small,aw,ah,0.2);
-      paths=joinPaths(paths,10,75);
-      if(paths.length>1100){paths.sort(function(a,b){return b.length-a.length});paths=paths.slice(0,1100)}
+      paths=joinPaths(paths,16,80);paths=joinPaths(paths,28,55);
+      /* sin puntitos: se descartan los trazos muy cortos */
+      paths=paths.filter(function(p){return p.length>=16});
+      if(paths.length>700){paths.sort(function(a,b){return b.length-a.length});paths=paths.slice(0,700)}
       /* pluma mas lenta: en la fase de lineas se dibujan los trazos principales; los detalles chicos aparecen al final */
       if(paths.length>40){
         paths.sort(function(a,b){return b.length-a.length});
@@ -366,13 +368,15 @@ function runDrawing(canvas,drawImg,frameImg,sigFn,pic){
         for(var pi0=0;pi0<paths.length;pi0++){cum+=paths[pi0].length;if(cum>=totL*2){cut=pi0+1;break}}
         detail=paths.slice(cut);paths=paths.slice(0,cut);
       }
-      paths=orderPaths(paths);
+      /* primero los contornos largos (silueta, cara, pelo), despues los detalles */
+      var longP=paths.filter(function(p){return p.length>=70}),shortP=paths.filter(function(p){return p.length<70});
+      paths=orderPaths(longP).concat(orderPaths(shortP));
     }catch(e){paths=[]}
     var sx=W/aw,sy=H/ah;
     function smoothP(p){
       var q=[];
       for(var i=0;i<p.length;i++){
-        var sxs=0,sys=0,cn=0;for(var o=-3;o<=3;o++){var z=p[Math.min(p.length-1,Math.max(0,i+o))];sxs+=z[0];sys+=z[1];cn++}
+        var sxs=0,sys=0,cn=0;for(var o=-4;o<=4;o++){var z=p[Math.min(p.length-1,Math.max(0,i+o))];sxs+=z[0];sys+=z[1];cn++}
         q.push([(sxs/cn+.5)*sx,(sys/cn+.5)*sy]);
       }
       return q;
@@ -1281,7 +1285,7 @@ function viewForm(){
   var e=A.editing||{},isNew=!e.id;
   var sel=e.styles||['caricatura','oleo','popart'];
   var emode=e.mode||((e.styles&&e.styles.length&&e.styles.every(function(k){return k==='foto'||k==='photobooth'}))?'photobooth':'ai'),elay=e.pbLayout||((e.styles&&e.styles.indexOf('photobooth')>=0)?'strip':(e.id?'frame':'strip'));
-  var h='<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>')+'</div>'+subTabs('f',FORM_TABS)+'<div class="card">'+paneOpen('f','datos')+
+  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>')+'</div>'+subTabs('f',FORM_TABS)+'<div class="card">'+paneOpen('f','datos')+
     '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
     '<label class="f">Tipo de cabina</label><select id="f_mode"><option value="ai"'+(emode==='ai'?' selected':'')+'>🎨 AI BOOTH · dibujos con inteligencia artificial</option><option value="photobooth"'+(emode==='photobooth'?' selected':'')+'>📸 PHOTOBOOTH · fotos con marco</option></select>'+
     '<div id="f_layoutw"><label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>Tira de 3 fotos</option><option value="frame"'+(elay==='frame'?' selected':'')+'>Una foto con marco (vertical u horizontal)</option></select></div>'+
@@ -1339,7 +1343,7 @@ function viewForm(){
     '<div id="f_sigprev" style="background:#fff;border-radius:14px;margin-top:12px;padding:12px 18px;text-align:right;min-height:96px;overflow:hidden"></div><p class="muted">Vista previa. La firma va en una franja blanca debajo del dibujo, para que nunca lo tape.</p>'+
     '</div>'+
     '<div id="f_err"></div>'+
-    '<div class="row" style="margin-top:14px"><button class="btn" id="f_save">Guardar evento</button>'+(isNew?'':'<a class="btn ghost" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>')+'<button class="btn ghost" id="f_cancel">Cancelar</button></div></div>';
+    '<div class="row" style="margin-top:14px"><button class="btn" id="f_save">Guardar evento</button>'+'<button class="btn ghost" id="f_cancel">Cancelar</button></div></div>';
   return h;
 }
 function fmtTs(ts){if(!ts)return '–';try{return new Date(ts).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return '–'}}
