@@ -1782,7 +1782,7 @@ function viewSummary(){
   h+='<div class="card" style="margin-top:14px"><h3>Estilos más usados</h3>'+(S.styles.length?bars(S.styles,'s',function(x){return esc((x.emoji||'')+' '+x.label)}):'<p class="muted">Todavía no hay fotos.</p>')+'</div>';
   h+='<div class="card" style="margin-top:14px"><h3>Fotos por hora</h3>'+(S.hours.length?bars(S.hours,'h',function(x){return x.h+' h'}):'<p class="muted">Todavía no hay fotos.</p>')+'</div>';
   h+='<div class="card" style="margin-top:14px"><p class="muted">Primera foto: '+fmtTs(S.first)+' · Última: '+fmtTs(S.last)+'</p><p class="muted">Las imágenes con IA se cuentan desde la versión que agregó el contador; los eventos anteriores pueden mostrar 0.</p>'+
-    '<div class="row"><button class="btn sm" id="srebuild">⟳ Recalcular desde Drive</button><button class="btn sm ghost" id="sgal">🖼️ Ver galería</button></div></div>';
+    '<div class="row"><button class="btn sm" id="srebuild">⟳ Recalcular desde Drive</button><button class="btn sm ghost" id="sgal">🖼️ Ver galería</button><button class="btn sm ghost" id="sorg">📁 Ordenar fotos en “contenido”</button></div><div class="muted" style="font-size:12px;margin-top:6px">Las fotos y videos nuevos se guardan solos en la carpeta “contenido …” dentro de la carpeta del evento en Drive. Este botón mueve ahí las que ya estaban sueltas.</div></div>';
   return h;
 }
 function loadSummary(id,rebuild){
@@ -1825,6 +1825,7 @@ function bindAdmin(){
   $$('[data-act]').forEach(function(b){b.onclick=function(){adminAct(b.getAttribute('data-act'),b.getAttribute('data-id'),b)}});
   var gb=$('#gback');if(gb)gb.onclick=function(){A.tab='events';renderAdmin()};
   var sb=$('#sback');if(sb)sb.onclick=function(){A.tab='events';renderAdmin()};
+  var so=$('#sorg');if(so)so.onclick=function(){so.disabled=true;so.textContent='Ordenando…';api('organizeContent',A.token,A.summaryId).then(function(r){toast('Listo: '+r.moved+' archivos en “'+r.name+'”'+(r.left?' (quedan más, tocá de nuevo)':''));so.disabled=false;so.textContent='📁 Ordenar fotos en “contenido”'}).catch(function(e){so.disabled=false;so.textContent='📁 Ordenar fotos en “contenido”';toast(e.message)})};
   var sr=$('#srebuild');if(sr)sr.onclick=function(){loadSummary(A.summaryId,true)};
   var sg=$('#sgal');if(sg)sg.onclick=function(){adminAct('gal',A.summaryId,sg)};
   $$('[data-open]').forEach(function(im){im.onclick=function(){openLightbox(A.gallery.id,A.gallery.list,Number(im.getAttribute('data-open')))}});
