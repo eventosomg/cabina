@@ -1279,7 +1279,7 @@ function viewForm(){
   var e=A.editing||{},isNew=!e.id;
   var sel=e.styles||['caricatura','oleo','popart'];
   var emode=e.mode||((e.styles&&e.styles.length&&e.styles.every(function(k){return k==='foto'||k==='photobooth'}))?'photobooth':'ai'),elay=e.pbLayout||((e.styles&&e.styles.indexOf('photobooth')>=0)?'strip':(e.id?'frame':'strip'));
-  var h='<h2>'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+subTabs('f',FORM_TABS)+'<div class="card">'+paneOpen('f','datos')+
+  var h='<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>')+'</div>'+subTabs('f',FORM_TABS)+'<div class="card">'+paneOpen('f','datos')+
     '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
     '<label class="f">Tipo de cabina</label><select id="f_mode"><option value="ai"'+(emode==='ai'?' selected':'')+'>🎨 AI BOOTH · dibujos con inteligencia artificial</option><option value="photobooth"'+(emode==='photobooth'?' selected':'')+'>📸 PHOTOBOOTH · fotos con marco</option></select>'+
     '<div id="f_layoutw"><label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>Tira de 3 fotos</option><option value="frame"'+(elay==='frame'?' selected':'')+'>Una foto con marco (vertical u horizontal)</option></select></div>'+
@@ -1330,7 +1330,7 @@ function viewForm(){
     '<div id="f_sigprev" style="background:#fff;border-radius:14px;margin-top:12px;padding:12px 18px;text-align:right;min-height:96px;overflow:hidden"></div><p class="muted">Vista previa. La firma va en una franja blanca debajo del dibujo, para que nunca lo tape.</p>'+
     '</div>'+
     '<div id="f_err"></div>'+
-    '<div class="row" style="margin-top:14px"><button class="btn" id="f_save">Guardar evento</button><button class="btn ghost" id="f_cancel">Cancelar</button></div></div>';
+    '<div class="row" style="margin-top:14px"><button class="btn" id="f_save">Guardar evento</button>'+(isNew?'':'<a class="btn ghost" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>')+'<button class="btn ghost" id="f_cancel">Cancelar</button></div></div>';
   return h;
 }
 function fmtTs(ts){if(!ts)return '–';try{return new Date(ts).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return '–'}}
