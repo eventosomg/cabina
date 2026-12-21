@@ -1430,10 +1430,12 @@ function renderPrompts(list){
   b.innerHTML=list.map(function(p){return '<div style="margin:16px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)"><h3 style="margin:0">'+p.emoji+' '+esc(p.label)+(p.custom?' <span class="muted" style="font-size:13px">· propio de este evento</span>':'')+'</h3>'+
     (p.full?'':'<p class="muted" style="margin:6px 0">Este estilo usa una descripción corta; el sistema le agrega solo las reglas de parecido y el formato.</p>')+
     '<textarea id="pr_'+p.key+'" spellcheck="false">'+esc(p.text)+'</textarea>'+
-    '<div class="row" style="margin-top:8px"><button class="btn sm" data-prsave="'+p.key+'">Guardar</button>'+(p.custom?'<button class="btn sm ghost" data-prreset="'+p.key+'">Volver al básico</button>':'')+'</div></div>'}).join('')||'<p class="muted">Este evento no tiene estilos de dibujo.</p>';
+    '<div class="row" style="margin-top:8px"><button class="btn sm" data-prsave="'+p.key+'">Guardar</button>'+(p.custom?'<button class="btn sm ghost" data-prreset="'+p.key+'">Volver al básico</button>':'')+'</div>'+
+    (p.key==='marcoia'?'<label class="f" style="margin-top:14px">➕ Segundo prompt (se suma al básico)</label><textarea id="pe_'+p.key+'" maxlength="800" rows="4" spellcheck="false" placeholder="Ej: Agregá decoración navideña: luces, gorros de Papá Noel y nieve. Mantené las caras idénticas.">'+esc(p.extra||'')+'</textarea><div class="row" style="margin-top:8px"><button class="btn sm" data-pesave="'+p.key+'">Guardar segundo prompt</button></div>':'')+'</div>'}).join('')||'<p class="muted">Este evento no tiene estilos de dibujo.</p>';
   var id=A.editing.id;
   function sv(k,txt,msg,x){x.disabled=true;api('saveEventPrompt',A.token,id,k,txt).then(function(l){EVS=l;renderPrompts(l);toast(msg)}).catch(function(e){x.disabled=false;toast(e.message)})}
   $$('[data-prsave]').forEach(function(x){x.onclick=function(){var k=x.getAttribute('data-prsave');sv(k,$('#pr_'+k).value,'Prompt guardado ✓',x)}});
+  $$('[data-pesave]').forEach(function(x){x.onclick=function(){var k=x.getAttribute('data-pesave');x.disabled=true;api('saveEventExtra',A.token,id,k,$('#pe_'+k).value).then(function(l){EVS=l;renderPrompts(l);toast('Segundo prompt guardado ✓')}).catch(function(e){x.disabled=false;toast(e.message)})}});
   $$('[data-prreset]').forEach(function(x){x.onclick=function(){sv(x.getAttribute('data-prreset'),'','Prompt básico restaurado',x)}});
 }
 /* si el logo viene con fondo blanco (el iPhone a veces aplana la transparencia), se lo saco desde los bordes */
