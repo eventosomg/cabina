@@ -358,6 +358,7 @@ function cfxInit(){
   ui();
 }
 var SEEN={},SCR={k:null};
+function albBtnOn(){try{return !(B&&B.ev&&B.ev.gal&&(B.ev.gal.on===false||B.ev.gal.kioskBtn===false))}catch(e){return true}}
 function swapApp(h,key){
   var a=$app,rm=false,old=a.firstElementChild,g=null;
   try{rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
@@ -966,7 +967,7 @@ function renderAiCam(){
   $app.innerHTML='<div class="pbwrap"><div class="pbhead">'+esc(B.ev.name)+'</div>'+
     '<div class="pbstage" id="aistage" style="aspect-ratio:3/4;width:min(94vw,calc(68vh*.75));max-height:none"><video id="aiv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video><img class="frameov" id="aiframe" alt="" style="display:none"><div class="pbov" id="aiov"></div><div class="pbflash" id="aiflash"></div></div>'+
     '<p class="muted" id="aihint">Permití el uso de la cámara cuando te lo pida 📷</p>'+
-    '<div class="row" style="justify-content:center"><button class="btn big" id="aigo">📸 Sacar foto</button><button class="btn ghost" id="aialb">🖼️ Álbum de fotos</button><button class="btn ghost" id="aicancel">Cancelar</button></div></div>';
+    '<div class="row" style="justify-content:center"><button class="btn big" id="aigo">📸 Sacar foto</button>'+(albBtnOn()?'<button class="btn ghost" id="aialb">🖼️ Álbum de fotos</button>':'')+'<button class="btn ghost" id="aicancel">Cancelar</button></div></div>';
   var v=$('#aiv'),tok=++PB.run;
   function fail(){if(tok!==PB.run)return;B.noLive=true;pbStopCam();toast('No pude abrir la cámara en vivo: se usa la cámara del dispositivo');B.step='welcome';renderBooth()}
   (function(){return navigator.mediaDevices.getUserMedia({video:camVC(),audio:false}).catch(function(){var cp=camPref();if(cp&&cp.id)return navigator.mediaDevices.getUserMedia({video:{facingMode:PB.facing,width:{ideal:1920},height:{ideal:1080}},audio:false});throw 0})})().then(function(st){
@@ -986,13 +987,13 @@ function renderAiCam(){
     var p=v.play();if(p&&p.catch)p.catch(function(){});
   }).catch(fail);
   $('#aicancel').onclick=function(){pbStopCam();resetBooth()};
-  $('#aialb').onclick=openAlbum;
+  if($('#aialb'))$('#aialb').onclick=openAlbum;
   $('#aistage').classList.add('tap');
   $('#aistage').onclick=function(){var g=$('#aigo');if(g&&g.style.display!=='none')g.click()};
   $('#aigo').onclick=function(){
     if(!PB.stream||!v.videoWidth){toast('Esperá que se prenda la cámara');return}
     var t2=++PB.run,n=3,ov=$('#aiov');
-    $('#aigo').style.display='none';$('#aialb').style.display='none';$('#aicancel').style.display='none';
+    $('#aigo').style.display='none';if($('#aialb'))$('#aialb').style.display='none';$('#aicancel').style.display='none';
     (function tick(){
       if(t2!==PB.run)return;
       if(n>0){ov.textContent=n;ov.classList.remove('pop');void ov.offsetWidth;ov.classList.add('pop');beepTick();n--;setTimeout(tick,1000);return}
@@ -1130,7 +1131,7 @@ function renderPB(){
       '<div class="pbrow"><div class="pbcol"><div class="pbhead" id="pbtit">'+pbTitle(Math.min(n,2))+'</div><div class="pbhint" id="pbhint"><span class="hand">👆</span><span>¡Mirá a la cámara!</span></div><div class="pbstage" id="pbstage" style="'+pbStageCss(Math.min(n,2))+'"><video id="pbv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video>'+(B.tiraImg?'<img class="frameov" id="pbfo" alt="" style="object-fit:fill" src="'+pbSlotFrame(Math.min(n,2))+'">':'')+'<div class="pbov" id="pbov"></div><div class="pbflash" id="pbflash"></div></div></div>'+
       '<div class="pbth" id="pbth">'+pbThumbs()+'</div></div>'+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
-      '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">📸 ¡Empezar!</button><button class="btn ghost" id="pbalb">🖼️ Álbum de fotos</button><button class="btn ghost" id="pbcancel">Cancelar</button></div></div>';
+      '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">📸 ¡Empezar!</button>'+(albBtnOn()?'<button class="btn ghost" id="pbalb">🖼️ Álbum de fotos</button>':'')+'<button class="btn ghost" id="pbcancel">Cancelar</button></div></div>';
   }else if(B.step==='pbai'){
     h='<div class="center"><div class="spinner"></div><h2>Retocando tus fotos con IA ✨</h2><p class="muted">Un momentito…</p></div>';
   }else if(B.step==='pbnative'){
@@ -1209,7 +1210,7 @@ function pbSnap(){
 }
 function pbRun(){
   var tok=++PB.run,gap=Math.max(1,Math.round(B.ev.pb.gap||3));
-  $('#pbgo').style.display='none';$('#pbalb').style.display='none';$('#pbcancel').style.display='none';
+  $('#pbgo').style.display='none';if($('#pbalb'))$('#pbalb').style.display='none';$('#pbcancel').style.display='none';
   function next(){
     if(tok!==PB.run)return;
     var n=PB.shots.length;
@@ -1648,6 +1649,7 @@ function galPaneHtml(e){
   var g=e.gal||{},cc=!!(g.bg||g.text||g.accent),opt=function(v,t,c){return '<option value="'+v+'"'+(c?' selected':'')+'>'+t+'</option>'};
   return '<h3 style="margin-top:4px">🖼 Galería de invitados</h3><p class="muted">Es el álbum que ven los invitados al escanear el QR de la foto o el QR de la galería. Todo se guarda por evento.</p>'+
     '<label class="chk"><input type="checkbox" id="g_on"'+(g.on!==false?' checked':'')+'> Galería activada (si la apagás, el link de la galería dice “no disponible”)</label>'+
+    '<label class="chk"><input type="checkbox" id="g_kbtn"'+(g.kioskBtn!==false?' checked':'')+'> Mostrar el botón “Álbum de fotos” en la cabina (pantalla de preview)</label>'+
     '<label class="chk"><input type="checkbox" id="g_showall"'+(g.showAll!==false?' checked':'')+'> Mostrar el botón “Ver toda la galería” en la página de la foto</label>'+
     '<div class="grid g2"><div><label class="f">Texto del botón</label><input type="text" id="g_btn" maxlength="40" value="'+esc(g.btnText||'')+'" placeholder="Ver toda la galería"></div>'+
     '<div><label class="f">Mensaje en la página de la foto</label><input type="text" id="g_dlmsg" maxlength="140" value="'+esc(g.dlMsg||'')+'" placeholder="Ej: ¡Gracias por venir!"></div></div>'+
@@ -1666,7 +1668,7 @@ function galPaneHtml(e){
 }
 function galRead(){
   var cc=$('#g_cc').checked;
-  return {on:$('#g_on').checked,showAll:$('#g_showall').checked,btnText:$('#g_btn').value.trim(),dlMsg:$('#g_dlmsg').value.trim(),title:$('#g_title').value.trim(),subtitle:$('#g_sub').value.trim(),
+  return {on:$('#g_on').checked,showAll:$('#g_showall').checked,kioskBtn:$('#g_kbtn').checked,btnText:$('#g_btn').value.trim(),dlMsg:$('#g_dlmsg').value.trim(),title:$('#g_title').value.trim(),subtitle:$('#g_sub').value.trim(),
     showLogo:$('#g_showlogo').checked,bg:cc?$('#g_bgc').value:'',text:cc?$('#g_txc').value:'',accent:cc?$('#g_acc').value:'',cols:+$('#g_cols').value,showCount:$('#g_count').checked,allowDl:$('#g_dl').checked}
 }
 function galInit(){
