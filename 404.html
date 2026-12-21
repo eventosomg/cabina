@@ -616,7 +616,7 @@ function bootBooth(mode){
   api('getEvent',BOOT.ev).then(function(ev){
     B.ev=ev;B.pbOn=ev.styles.some(function(s){return s.pb});ev.styles=ev.styles.filter(function(s){return !s.pb});B.style=ev.styles[0]?ev.styles[0].key:null;
     return Promise.all([ev.frame?loadImg(ev.frame):null,ev.frameH?loadImg(ev.frameH):null,loadFonts(),ev.tira?loadImg(ev.tira):null]).then(function(r){B.frameImg=r[0];B.frameImgH=r[1];B.tiraImg=r[3]});
-  }).then(renderBooth).catch(function(e){$app.innerHTML='<div class="center"><h2>Ups</h2><div class="err">'+esc(e.message)+'</div></div>'});
+  }).then(function(){renderBooth();autoStart()}).catch(function(e){$app.innerHTML='<div class="center"><h2>Ups</h2><div class="err">'+esc(e.message)+'</div></div>'});
 }
 var SIG_FONTS=[['caveat','Caveat','Natural'],['dancing','Dancing Script','Cursiva'],['greatvibes','Great Vibes','Elegante'],['allura','Allura','Caligrafía fina'],['sacramento','Sacramento','Firma fina'],['apple','Homemade Apple','Lapicera'],['saint','Mrs Saint Delafield','Firma clásica'],['beanie','Reenie Beanie','Marcador'],['pacifico','Pacifico','Redondeada'],['satisfy','Satisfy','Pincel'],['kristi','Kristi','Fina y larga'],['yellowtail','Yellowtail','Retro'],['marck','Marck Script','Cursiva rápida'],['shadows','Shadows Into Light','Marcador fino'],['rainbow','Over the Rainbow','Infantil'],['nothing','Nothing You Could Do','Rápida'],['belle','La Belle Aurore','Antigua'],['zeyada','Zeyada','Lapicera suelta'],['rocksalt','Rock Salt','Marcador grueso'],['cookie','Cookie','Dulce'],['parisienne','Parisienne','Elegante clásica'],['herr','Herr Von Muellerhoff','Firma elegante'],['meddon','Meddon','Pluma antigua'],['playball','Playball','Deportiva'],['kaushan','Kaushan Script','Pincel seco'],['courgette','Courgette','Redonda'],['allison','Allison','Firma ligera'],['meaculpa','Mea Culpa','Caligrafía moderna'],['whisper','Whisper','Trazo fino'],['birthstone','Birthstone','Romántica'],['squarepeg','Square Peg','Casual'],['ephesis','Ephesis','Caligrafía suelta']];
 var SIG_COLORS=[['black','Negro','#1b1b1f'],['blue','Azul tinta','#1d3a8a'],['burgundy','Bordó','#7a1530'],['gold','Dorado','#a8791a']];
@@ -751,6 +751,13 @@ function renderBooth(){
 
 
 /* ---- AI BOOTH: cámara en vivo (pide permiso y muestra la vista previa); si no se puede, usa la cámara del dispositivo ---- */
+/* al abrir la cabina (o hacer otra foto) va directo al visor si el evento tiene un solo modo */
+function autoStart(){
+  if(B.mode!=='kiosk'||!B.ev)return;
+  var hasAi=B.ev.styles.length>0;
+  if(hasAi&&!B.pbOn&&liveOk()){B.step='aicam';renderBooth()}
+  else if(B.pbOn&&!hasAi)pbBegin();
+}
 function liveOk(){return !B.noLive&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
 function renderAiCam(){
   $app.innerHTML='<div class="pbwrap"><div class="pbhead">'+esc(B.ev.name)+'</div>'+
@@ -763,9 +770,10 @@ function renderAiCam(){
     if(tok!==PB.run||B.step!=='aicam'){st.getTracks().forEach(function(t){t.stop()});return}
     PB.stream=st;v.srcObject=st;
     v.onloadedmetadata=function(){var sg=$('#aistage');if(sg&&v.videoWidth){var r=v.videoWidth/v.videoHeight;sg.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;sg.style.width=Math.min(window.innerWidth*0.92,720,window.innerHeight*0.62*r)+'px'}var hn=$('#aihint');if(hn)hn.textContent='Encuadrate y tocá la pantalla para sacar la foto';aiFrameSet()};
+    PB.onRot=function(){if(B.step==='aicam')aiFrameSet()};window.addEventListener('resize',PB.onRot);window.addEventListener('orientationchange',PB.onRot);
     function aiFrameSet(){
       var fi=$('#aiframe');if(!fi||!v.videoWidth)return;
-      var F=v.videoWidth>v.videoHeight?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH);
+      var F=window.innerWidth>window.innerHeight?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH);
       if(F&&F.src){
         fi.src=F.src;fi.style.display='block';fi.style.objectFit='fill';
         var fw=F.naturalWidth||F.width,fh=F.naturalHeight||F.height,sg=$('#aistage');
@@ -814,7 +822,7 @@ function bindBooth(){
   $$('[data-or]').forEach(function(el){el.addEventListener('click',function(){readOpts();B.orient=el.getAttribute('data-or');renderBooth()})});
   var bk=$('#back');if(bk)bk.addEventListener('click',function(){readOpts();B.step='welcome';renderBooth()});
   var go=$('#go');if(go)go.addEventListener('click',function(){readOpts();if(isRaw())startRaw();else startGenerate()});
-  var ag=$('#again');if(ag)ag.addEventListener('click',resetBooth);
+  var ag=$('#again');if(ag)ag.addEventListener('click',function(){resetBooth();autoStart()});
   var ps=$('#pbstart');if(ps)ps.addEventListener('click',pbBegin);
   var as=$('#aistart');if(as)as.addEventListener('click',function(){B.step='aicam';renderBooth()});
   var rp=$('#rawprev');if(rp)loadImg(B.selfieHi||B.selfie).then(function(im){rp.src=composeFinal(im,700)});
@@ -865,7 +873,7 @@ function pbAspect(i){var s=pbSlot(i);return (s.w*600)/(s.h*1800)}
 /* tamaño exacto del visor: misma proporcion que el cuadradito de la foto, sin recortes extra */
 function pbStageCss(i){var a=pbAspect(i);return 'aspect-ratio:'+a+';max-height:none;width:min(66vw,640px,calc(56vh*'+a+'))'}
 function pbBegin(){pbStopCam();PB.shots=[];PB.si=0;B.error='';B.step='pbcam';renderPB()}
-function pbStopCam(){PB.run++;if(PB.stream){PB.stream.getTracks().forEach(function(t){t.stop()});PB.stream=null}}
+function pbStopCam(){PB.run++;if(PB.onRot){window.removeEventListener('resize',PB.onRot);window.removeEventListener('orientationchange',PB.onRot);PB.onRot=null}if(PB.stream){PB.stream.getTracks().forEach(function(t){t.stop()});PB.stream=null}}
 function pbCrop(i,W){var a=pbAspect(i),c=mk(W,Math.round(W/a));drawCover(c.getContext('2d'),PB.shots[i],0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.88)}
 function pbMini(){
   var sl=B.ev.pb.slots,n=PB.shots.length,o='<div class="pbmini">';
@@ -902,7 +910,7 @@ function renderPB(){
       (printOk()?'<div class="row" style="justify-content:center;align-items:center;margin:0 0 14px"><label class="muted" for="pbcop">Copias</label><select id="pbcop" style="width:auto">'+(function(){var o='',v=PB.copies||B.ev.pb.copies||1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return o})()+'</select><button class="btn" id="pbprint">🖨 Imprimir</button></div>':'')+
       (s&&B.mode==='kiosk'?'<div><div class="qr">'+qrSvg(s.url)+'</div><p class="muted" style="margin-top:8px">Escaneá para llevarte tu tira en el celular</p></div>':'')+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
-      '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="pbagain">Sacar otra tira</button><button class="btn ghost" id="pbhome">Inicio</button></div></div>';
+      '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="pbagain">📸 Hacer otra foto</button><button class="btn ghost" id="pbhome">Inicio</button></div></div>';
     if(B.mode==='kiosk')B.idle=setTimeout(function(){pbStopCam();resetBooth()},s?120000:240000);
   }
   $app.innerHTML=h;
