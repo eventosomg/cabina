@@ -945,13 +945,14 @@ function renderBooth(){
       (B.dlu&&B.mode==='kiosk'?'<div><div class="qr">'+qrSvg(B.dlu)+'</div><p class="muted" style="margin-top:8px">Escaneá para llevarte la foto y el video en tu celular</p></div>':'')+
       (s&&s.mailed?'<div class="ok">📧 Te lo mandamos por mail</div>':'')+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
-      '<button class="btn ghost" id="again" style="margin-top:14px">Hacer otro dibujo</button></div>';
-    if(B.mode==='kiosk')B.idle=setTimeout(resetBooth,s?120000:240000);
+      (B.mode==='kiosk'&&(s||B.error)?'<div class="pbprog" style="margin:14px auto 0;width:min(70vw,360px)"><i id="aibar"></i></div>':'')+'<button class="btn ghost" id="again" style="margin-top:14px">Hacer otro dibujo</button></div>';
+    if(B.mode==='kiosk'){var aiT=(s||B.error)?30000:240000;B.aiT0=Date.now();B.aiD=aiT;B.idle=setTimeout(function(){if(B.step==='result'){resetBooth();autoStart()}},aiT)}
     if(B.mode==='kiosk'&&printOk()&&B.ev.pb&&B.ev.pb.auto&&B.autoFor!==B.final){B.autoFor=B.final;var fin=B.final;setTimeout(function(){printUrl(fin,(B.ev.pb&&B.ev.pb.copies)||1)},900)}
   }
   swapApp(h,B.step);
   bindBooth();
   if(B.step==='result'&&B.saved&&IOS)hookSave($app,BOOT.ev);
+  var ab=$('#aibar');if(ab&&B.step==='result'){ab.style.transition='none';ab.style.width='100%';void ab.offsetWidth;ab.style.transition='width '+B.aiD+'ms linear';ab.style.width='0%'}
 }
 
 
