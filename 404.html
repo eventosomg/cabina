@@ -1397,7 +1397,7 @@ function evStylesLoad(){
 }
 function evRenderEx(){
   var b=$('#ev_ex');if(!b)return;
-  b.innerHTML=EVS.map(function(st){return '<div class="exrow"><img id="ex_'+st.key+'" src="'+(st.ex||'')+'" alt=""'+(st.ex?'':' style="visibility:hidden"')+'><div style="flex:1"><b>'+st.emoji+' '+esc(st.label)+'</b>'+(st.exCustom?' <span class="muted" style="font-size:13px">· propio</span>':'')+'</div>'+
+  b.innerHTML=EVS.filter(function(x){return x.sel}).map(function(st){return '<div class="exrow"><img id="ex_'+st.key+'" src="'+(st.ex||'')+'" alt=""'+(st.ex?'':' style="visibility:hidden"')+'><div style="flex:1"><b>'+st.emoji+' '+esc(st.label)+'</b>'+(st.exCustom?' <span class="muted" style="font-size:13px">· propio</span>':'')+'</div>'+
     '<button class="btn sm" data-exgen="'+st.key+'">Generar</button><label class="btn sm ghost" style="cursor:pointer">Subir<input type="file" accept="image/*" data-exup="'+st.key+'" style="display:none"></label></div>'}).join('')||'<p class="muted">Este evento no tiene estilos de dibujo.</p>';
   bindEvEx();
 }
@@ -1417,7 +1417,7 @@ function bindEvEx(){
     exOne(k).then(function(){toast('Listo ✔︎')}).catch(function(e){toast(e.message)}).then(function(){b.disabled=false;b.textContent='Generar'})}});
   var all=$('#s_exall');if(all)all.onclick=function(){
     if(!EX){toast('Primero elegí la foto base');return}
-    var keys=EVS.map(function(x){return x.key}),i=0,fails=0;all.disabled=true;
+    var keys=EVS.filter(function(x){return x.sel}).map(function(x){return x.key}),i=0,fails=0;all.disabled=true;
     (function next(){
       if(i>=keys.length){all.disabled=false;all.textContent='✨ Generar todos los ejemplos';toast(fails?'Terminó con '+fails+' error(es). Reintentá los que faltan con “Generar”.':'Ejemplos listos ✔︎');return}
       all.textContent='⏳ Generando '+(i+1)+' de '+keys.length+'…';
@@ -1427,7 +1427,7 @@ function bindEvEx(){
 }
 function renderPrompts(list){
   var b=$('#pr_box');if(!b)return;
-  b.innerHTML=list.map(function(p){return '<div style="margin:16px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)"><h3 style="margin:0">'+p.emoji+' '+esc(p.label)+(p.custom?' <span class="muted" style="font-size:13px">· propio de este evento</span>':'')+'</h3>'+
+  b.innerHTML=list.map(function(p){return '<div style="margin:16px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)"><h3 style="margin:0">'+p.emoji+' '+esc(p.label)+(p.sel?'':' <span class="muted" style="font-size:13px">· no está activo en este evento</span>')+(p.custom?' <span class="muted" style="font-size:13px">· propio de este evento</span>':'')+'</h3>'+
     (p.full?'':'<p class="muted" style="margin:6px 0">Este estilo usa una descripción corta; el sistema le agrega solo las reglas de parecido y el formato.</p>')+
     '<textarea id="pr_'+p.key+'" spellcheck="false">'+esc(p.text)+'</textarea>'+
     '<div class="row" style="margin-top:8px"><button class="btn sm" data-prsave="'+p.key+'">Guardar</button>'+(p.custom?'<button class="btn sm ghost" data-prreset="'+p.key+'">Volver al básico</button>':'')+'</div>'+
