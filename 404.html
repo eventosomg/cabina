@@ -1358,6 +1358,18 @@ function bindForm(){
   fh.onchange=function(){if(!fh.files[0])return;downscale(fh.files[0],1800,'image/png').then(function(d){A.frameHData=d;var p=$('#f_prevh');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)})};
   var rmh=$('#f_rmframeh');if(rmh)rmh.onclick=function(){A.frameHData=null;$('#f_prevh').style.display='none';toast('El marco horizontal se quita al guardar')};
   var rm=$('#f_rmframe');if(rm)rm.onclick=function(){A.frameData=null;var p=$('#f_prev');p.style.display='none';toast('El marco se quita al guardar')};
+  if(A.editing&&A.editing.id){
+    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto'].forEach(function(s){
+      var id=s.split(':')[0],key=s.split(':')[1],el=$('#f_'+id);if(!el)return;
+      el.addEventListener('change',function(){
+        var v=el.checked;el.disabled=true;
+        api('setEventFlag',A.token,A.editing.id,key,v).then(function(){
+          A.editing[key]=v;(A.events||[]).forEach(function(x){if(x.id===A.editing.id)x[key]=v});
+          el.disabled=false;toast('Guardado ✓');
+        }).catch(function(e){el.checked=!v;el.disabled=false;toast(e.message)});
+      });
+    });
+  }
   $('#f_cancel').onclick=function(){A.tab='events';renderAdmin()};
   $('#f_save').onclick=function(){
     var b=$('#f_save'),styles=$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value});
