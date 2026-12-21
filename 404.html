@@ -899,7 +899,17 @@ function printUi(){return printOk()&&!(B&&B.mode==='kiosk'&&B.ev&&B.ev.pb&&B.ev.
 function guestUrl(){return prettyUrl('guest',B.ev||{id:BOOT.ev})}
 function genSize(){
   var F=curFrame();if(F){var ar=F.naturalWidth/F.naturalHeight;if(ar<0.8)return '1024x1536';if(ar>1.25)return '1536x1024';return '1024x1024'}
+  if(isRaw()&&B.rawW&&B.rawH){var rr=B.rawW/B.rawH;if(rr<0.8)return '1024x1536';if(rr>1.25)return '1536x1024';return '1024x1024'}
   var s=B.ev.styles.filter(function(x){return x.key===B.style})[0];return s&&s.tall?'1024x1536':'1024x1024';
+}
+/* sin marco: la foto final conserva exactamente la proporcion con la que se saco */
+function fitRaw(img){
+  if(curFrame()||!B.rawW||!B.rawH)return Promise.resolve(img);
+  var ar=B.rawW/B.rawH,ia=img.naturalWidth/img.naturalHeight;
+  if(Math.abs(ar-ia)<0.015)return Promise.resolve(img);
+  var W=ar>=1?Math.min(img.naturalWidth,1800):Math.round(Math.min(img.naturalHeight,1800)*ar),H=Math.round(W/ar),c=mk(W,H);
+  drawCover(c.getContext('2d'),img,0,0,W,H);
+  return loadImg(c.toDataURL('image/jpeg',0.92));
 }
 function resetBooth(){B.step='welcome';B.selfie=null;B.selfieHi=null;B.orient='auto';B.name='';B.message='';B.email='';B.drawing=null;B.final=null;B.video=null;B.saved=null;B.error='';clearTimeout(B.idle);clearInterval(B.tick);B.style=B.ev.styles[0]?B.ev.styles[0].key:null;renderBooth()}
 
@@ -1058,7 +1068,7 @@ function startGenerate(){
 }
 function startRaw(){
   B.error='';B.step='working';renderBooth();
-  (B.ev.pb&&B.ev.pb.ai?apiR(3,'pbEnhance',BOOT.ev,B.selfie,genSize()).then(loadImg).catch(function(e){toast('No pude retocar con IA: '+e.message);return loadImg(B.selfieHi||B.selfie)}):loadImg(B.selfieHi||B.selfie)).then(function(img){
+  (B.ev.pb&&B.ev.pb.ai?apiR(3,'pbEnhance',BOOT.ev,B.selfie,genSize()).then(loadImg).catch(function(e){toast('No pude retocar con IA: '+e.message);return loadImg(B.selfieHi||B.selfie)}):loadImg(B.selfieHi||B.selfie)).then(fitRaw).then(function(img){
     B.final=composeFinal(img);B.video=null;B.step='result';beginResult();renderBooth();
     doSave({name:B.name,style:B.style,email:B.email,image:B.final,video:null,videoExt:''},'result');
   }).catch(function(e){B.error='No se pudo guardar en Drive: '+e.message;if(B.step==='result')renderBooth();else{B.step='options';renderBooth()}});
