@@ -278,6 +278,7 @@ function cfxState(){
   var s={on:!!(o&&o.on),v:{},a:{}};CFX.keys.forEach(function(k){s.v[k]=(o&&o.v&&isFinite(o.v[k]))?+o.v[k]:0;s.a[k]=!!(o&&o.a&&o.a[k])});
   CFX.st=s;return s;
 }
+function cfxSeed(c){if(!c||typeof c!=='object')return;try{localStorage.setItem('omg_camfx',JSON.stringify(c));CFX.st=null}catch(e){}}
 function cfxSave(){try{localStorage.setItem('omg_camfx',JSON.stringify(cfxState()))}catch(e){}}
 function cfxEff(){
   var s=cfxState();if(!s.on)return null;var e={},any=false;
@@ -334,7 +335,7 @@ function cfxApplyCanvas(cv){
   x.putImageData(id,0,0);
 }
 function camFxHtml(){
-  return '<h3 style="margin-top:18px">🎛 Ajustes de imagen (solo este equipo)</h3><p class="muted">Corrigen la imagen de la cámara en la vista en vivo y en las fotos que saca la cabina. Cada ajuste tiene <b>AUTO</b> (la cabina lo calcula sola mirando la imagen) o lo sacás y movés la barrita a gusto. Se guardan en este equipo y valen para todos los eventos.</p>'+
+  return '<h3 style="margin-top:18px">🎛 Ajustes de imagen</h3><p class="muted">Corrigen la imagen de la cámara en la vista en vivo y en las fotos que saca la cabina. Cada ajuste tiene <b>AUTO</b> (la cabina lo calcula sola mirando la imagen) o lo sacás y movés la barrita a gusto. Se guardan con el evento al tocar “Guardar evento” y se aplican en cualquier equipo que use la cabina.</p>'+
     '<label class="chk"><input type="checkbox" id="cx_on"> Activar ajustes de imagen</label><div id="cx_rows">'+
     CFX.keys.map(function(k){return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>'+CFX.lab[k]+'</b><span><b id="cxv_'+k+'">0</b> <label class="chk" style="display:inline-flex;margin-left:8px"><input type="checkbox" id="cxa_'+k+'"> AUTO</label></span></div><input type="range" id="cx_'+k+'" min="-100" max="100" step="1" value="0" style="width:100%"><div class="muted" style="font-size:12px">'+CFX.hint[k]+'</div></div>'}).join('')+'</div>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" type="button" id="cx_allauto">✨ Todo en AUTO</button><button class="btn sm ghost" type="button" id="cx_reset">↺ Restablecer todo</button></div>'+
@@ -817,6 +818,7 @@ function bootBooth(mode){
   if(!BOOT.ev){$app.innerHTML='<div class="center"><h2>Falta el evento</h2><p>Abrí este link desde el panel de administración.</p></div>';return}
   $app.innerHTML='<div class="center"><div class="spinner"></div><p>Cargando…</p></div>';
   api('getEvent',BOOT.ev).then(function(ev){
+    if(ev.camfx)cfxSeed(ev.camfx);
     B.ev=ev;B.pbOn=ev.styles.some(function(s){return s.pb});ev.styles=ev.styles.filter(function(s){return !s.pb});B.style=ev.styles[0]?ev.styles[0].key:null;
     return Promise.all([ev.frame?loadImg(ev.frame):null,ev.frameH?loadImg(ev.frameH):null,loadFonts(),ev.tira?loadImg(ev.tira):null]).then(function(r){B.frameImg=r[0];B.frameImgH=r[1];B.tiraImg=r[3]});
   }).then(function(){renderBooth();autoStart()}).catch(function(e){$app.innerHTML='<div class="center"><h2>Ups</h2><div class="err">'+esc(e.message)+'</div></div>'});
@@ -1695,6 +1697,7 @@ function galInit(){
   prev();
 }
 function viewForm(){
+  if(A.editing&&A.editing.camfx)cfxSeed(A.editing.camfx);
   TABST.f=A.keepTab||'datos';A.keepTab=null;A.tiraData=undefined;A.galLogo=undefined;A.galBg=undefined;A.camSel=camDev()?{id:camDev().id,label:camDev().label||''}:((A.editing&&A.editing.camId)?{id:A.editing.camId,label:A.editing.camLabel||''}:null);
   var e=A.editing||{},isNew=!e.id;
   var sel=e.styles||['caricatura','oleo','popart'];
@@ -1931,7 +1934,7 @@ function bindForm(){
     var name=$('#f_name').value.trim();
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:galRead()};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:galRead(),camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
     b.disabled=true;b.textContent='Guardando…';var keepTab=TABST.f;
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
