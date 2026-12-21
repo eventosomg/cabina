@@ -244,6 +244,18 @@ function downscale(file,max,type,q){
     return c.toDataURL(type,q);
   });
 }
+function galApply(g){
+  g=g||{};var HX=/^#[0-9a-fA-F]{6}$/,css='#app{position:relative;z-index:1}',o=document.getElementById('galbg'),st=document.getElementById('galcss');
+  if(!st){st=document.createElement('style');st.id='galcss';document.head.appendChild(st)}
+  if(!o){o=document.createElement('div');o.id='galbg';o.style.cssText='position:fixed;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center;background-repeat:no-repeat';document.body.insertBefore(o,document.body.firstChild)}
+  var bg=HX.test(g.bg||'')?g.bg:'',tx=HX.test(g.text||'')?g.text:'',ac=HX.test(g.accent||'')?g.accent:'';
+  if(bg)css+='html,body{background:'+bg+' !important}.lbx{background:'+bg+' !important}';
+  o.style.backgroundImage=(g.bgImg&&/^data:image\//.test(g.bgImg))?'url('+g.bgImg+')':'none';
+  if(tx)css+='html,body,#app,.lbx{color:'+tx+'}#app .muted,.lbx .muted{color:'+tx+';opacity:.72}';
+  if(ac)css+='.btn:not(.ghost):not(.danger){background:'+ac+' !important;box-shadow:0 10px 30px '+ac+'55 !important}';
+  if(+g.cols===3)css+='.pgal{column-count:3 !important}@media(min-width:1100px){.pgal{column-count:5 !important}}';
+  st.textContent=css;
+}
 function brandHtml(logo){
   return logo?'<img src="'+logo+'" alt="logo">':'<div class="dot">📸</div><div>OMG Photobooth</div>';
 }
@@ -1246,7 +1258,7 @@ function hookSave(root,evId){
     };
   });
 }
-function openLightbox(evId,list,start){
+function openLightbox(evId,list,start,noDl){
   var idx=start,d=document.createElement('div'),tx=null;
   d.className='lbx';
   function close(){document.removeEventListener('keydown',key);d.remove()}
@@ -1256,12 +1268,12 @@ function openLightbox(evId,list,start){
     var p=list[idx],sv=saveBtnHtml(p.imageId,'Descargar');
     d.innerHTML='<div class="muted" style="flex:none;text-align:center">'+(idx+1)+' / '+list.length+(p.name?' · '+esc(p.name):'')+'</div>'+
       '<div class="pic"><img data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,1600)+'" alt="">'+(list.length>1?'<button class="nv l" id="lprev" aria-label="Anterior">‹</button><button class="nv r" id="lnext" aria-label="Siguiente">›</button>':'')+'</div>'+
-      '<div class="row" style="justify-content:center;flex:none">'+(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar</a>')+
-      (p.sheetId?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Video</a>':'')+
+      '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar</a>')+
+      (p.sheetId?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Video</a>':''))+
       '<button class="btn ghost" id="lbx">← Volver a la galería</button></div>';
     d.querySelector('#lbx').onclick=close;
     var pv=d.querySelector('#lprev'),nx=d.querySelector('#lnext');if(pv)pv.onclick=function(){go(-1)};if(nx)nx.onclick=function(){go(1)};
-    hookSave(d,evId);
+    if(!noDl)hookSave(d,evId);
   }
   d.addEventListener('touchstart',function(e){tx=e.touches[0].clientX});
   d.addEventListener('touchend',function(e){if(tx===null)return;var dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>60)go(dx<0?1:-1)});
@@ -1272,10 +1284,11 @@ function bootGal(){
   $app.innerHTML='<div class="center"><div class="spinner"></div></div>';
   var cur=null,n=-1;
   function draw(r){
-    cur=r;n=r.list.length;
-    $app.innerHTML='<div style="padding:16px;max-width:1200px;margin:0 auto"><div class="brand" style="text-align:center;margin-bottom:8px">'+brandHtml(r.logo)+'</div><h2 style="text-align:center;margin:0">'+esc(r.evName)+'</h2>'+
-      (n?'<p class="muted" style="text-align:center">'+n+' fotos · tocá una para verla y descargarla</p><div class="pgal">'+r.list.map(function(p,i){return '<img data-open="'+i+'" data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,800)+'" alt="">'}).join('')+'</div>':'<p class="muted" style="text-align:center;margin-top:30px">Todavía no hay fotos. ¡Volvé en un ratito!</p>')+'</div>';
-    $$('[data-open]').forEach(function(im){im.onclick=function(){openLightbox(BOOT.ev,cur.list,Number(im.getAttribute('data-open')))}});
+    cur=r;n=r.list.length;var g=r.gal||{};galApply(g);
+    if(r.off){$app.innerHTML='<div class="center">'+(g.showLogo===false?'':'<div class="brand" style="margin-bottom:12px">'+brandHtml(g.logo||r.logo)+'</div>')+'<h2>'+esc(g.title||r.evName)+'</h2><p class="muted">La galería de este evento no está disponible.</p></div>';return}
+    $app.innerHTML='<div style="padding:16px;max-width:1200px;margin:0 auto">'+(g.showLogo===false?'':'<div class="brand" style="justify-content:center;margin-bottom:8px">'+brandHtml(g.logo||r.logo)+'</div>')+'<h2 style="text-align:center;margin:0">'+esc(g.title||r.evName)+'</h2>'+
+      (n?'<p class="muted" style="text-align:center">'+(g.subtitle?esc(g.subtitle):(g.showCount===false?'':n+' fotos · ')+(g.allowDl===false?'tocá una para verla':'tocá una para verla y descargarla'))+'</p><div class="pgal">'+r.list.map(function(p,i){return '<img data-open="'+i+'" data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,800)+'" alt="">'}).join('')+'</div>':'<p class="muted" style="text-align:center;margin-top:30px">Todavía no hay fotos. ¡Volvé en un ratito!</p>')+'</div>';
+    $$('[data-open]').forEach(function(im){im.onclick=function(){openLightbox(BOOT.ev,cur.list,Number(im.getAttribute('data-open')),(cur.gal||{}).allowDl===false)}});
   }
   function load(first){
     api('publicPhotos',BOOT.ev).then(function(r){if(first||r.list.length!==n)draw(r)}).catch(function(e){if(first)$app.innerHTML='<div class="center"><div class="err">'+esc(e.message)+'</div></div>'});
@@ -1288,12 +1301,14 @@ function bootDl(){
   var tries=0;
   (function load(){
   api('getPhoto',BOOT.ev,BOOT.id).then(function(p){
-    $app.innerHTML='<div class="center" style="padding:18px"><div class="brand" style="margin-bottom:12px">'+brandHtml(p.logo)+'</div><h2>'+esc(p.evName)+'</h2>'+
+    var g=p.gal||{};galApply(g);
+    $app.innerHTML='<div class="center" style="padding:18px">'+(g.showLogo===false?'':'<div class="brand" style="margin-bottom:12px">'+brandHtml(g.logo||p.logo)+'</div>')+'<h2>'+esc(g.title||p.evName)+'</h2>'+(g.dlMsg?'<p>'+esc(g.dlMsg)+'</p>':'')+
       (p.name?'<p>Dibujo de '+esc(p.name)+'</p>':'')+
       '<img class="final" src="'+thumbUrl(p.imageId,1400)+'" alt="Tu dibujo">'+
       '<div class="row" style="justify-content:center;margin:18px 0"><a class="btn dlfb"'+((IOS&&canShareFiles())?' style="display:none"':'')+' href="'+dlUrl(p.imageId)+'" target="_top">📲 Guardar en fotos</a>'+(p.videoId?'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">🎬 Descargar video</a>':'')+'</div>'+
       '<div class="row" style="justify-content:center;margin:0 0 18px">'+saveBtnHtml(p.imageId,'Guardar en Fotos')+(p.videoId?saveBtnHtml(p.videoId,'Guardar video en Fotos','ghost'):'')+'</div>'+
       (p.videoId?'<iframe src="https://drive.google.com/file/d/'+p.videoId+'/preview" style="width:min(92vw,420px);height:min(70vh,560px);border:0;border-radius:16px;background:#000" allow="autoplay"></iframe>':'')+
+      ((g.on!==false&&g.showAll!==false)?'<div class="row" style="justify-content:center;margin:14px 0 0"><a class="btn ghost" href="'+prettyUrl('gal',{id:BOOT.ev,slug:g.slug})+'" target="_top">🖼️ '+esc(g.btnText||'Ver toda la galería')+'</a></div>':'')+
       '<p class="muted" style="margin-top:14px">También podés mantener apretada la foto y elegir “Agregar a Fotos”.</p></div>';
     hookSave($app,BOOT.ev);
   }).catch(function(e){
@@ -1378,7 +1393,7 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['cam','📷 Cámara'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['pb','📸 Tira de fotos'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío']];
+var FORM_TABS=[['datos','📝 Datos'],['cam','📷 Cámara'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['pb','📸 Tira de fotos'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío'],['gal','🖼 Galería']];
 function applyMode(){
   var m=$('#f_mode').value,l=$('#f_layout').value,pb=m==='photobooth';
   var lw=$('#f_layoutw');if(lw)lw.style.display=pb?'':'none';
@@ -1494,8 +1509,56 @@ function pbEdInit(){
   $('#pb_holesundo').onclick=function(){if(!PBE.prev)return;var p=PBE.prev;PBE.prev=null;A.tiraData=p;show(p);$('#pb_holesundo').style.display='none';toast('Volvió el diseño original')};
   var rm=$('#pb_rm');if(rm)rm.onclick=function(){A.tiraData=null;show(null);toast('El diseño se quita al guardar')};
 }
+function galPaneHtml(e){
+  var g=e.gal||{},cc=!!(g.bg||g.text||g.accent),opt=function(v,t,c){return '<option value="'+v+'"'+(c?' selected':'')+'>'+t+'</option>'};
+  return '<h3 style="margin-top:4px">🖼 Galería de invitados</h3><p class="muted">Es el álbum que ven los invitados al escanear el QR de la foto o el QR de la galería. Todo se guarda por evento.</p>'+
+    '<label class="chk"><input type="checkbox" id="g_on"'+(g.on!==false?' checked':'')+'> Galería activada (si la apagás, el link de la galería dice “no disponible”)</label>'+
+    '<label class="chk"><input type="checkbox" id="g_showall"'+(g.showAll!==false?' checked':'')+'> Mostrar el botón “Ver toda la galería” en la página de la foto</label>'+
+    '<div class="grid g2"><div><label class="f">Texto del botón</label><input type="text" id="g_btn" maxlength="40" value="'+esc(g.btnText||'')+'" placeholder="Ver toda la galería"></div>'+
+    '<div><label class="f">Mensaje en la página de la foto</label><input type="text" id="g_dlmsg" maxlength="140" value="'+esc(g.dlMsg||'')+'" placeholder="Ej: ¡Gracias por venir!"></div></div>'+
+    '<label class="f">Nombre / título de la galería</label><input type="text" id="g_title" maxlength="80" value="'+esc(g.title||'')+'" placeholder="'+esc(e.name||'Nombre del evento')+'">'+
+    '<label class="f">Subtítulo</label><input type="text" id="g_sub" maxlength="140" value="'+esc(g.subtitle||'')+'" placeholder="Ej: Tocá una foto para verla y descargarla">'+
+    '<h3 style="margin-top:16px">🎨 Diseño</h3>'+
+    '<label class="chk"><input type="checkbox" id="g_showlogo"'+(g.showLogo!==false?' checked':'')+'> Mostrar logo arriba</label>'+
+    '<label class="f">Logo de la galería (PNG con fondo transparente, <b>800 × 400 px</b>, proporción 2:1)</label><input type="file" id="g_logo" accept="image/png,image/jpeg"> <button class="btn sm ghost" type="button" id="g_logorm" style="display:none">Quitar logo propio</button><p class="muted" style="font-size:13px" id="g_logoinfo">Si no subís uno, se usa el logo general de OMG. Dejá aire alrededor: se muestra de unos 54 px de alto en el celular.</p>'+
+    '<label class="f">Imagen de fondo (JPG o PNG vertical, <b>1080 × 1920 px</b>, proporción 9:16)</label><input type="file" id="g_bg" accept="image/png,image/jpeg"> <button class="btn sm ghost" type="button" id="g_bgrm" style="display:none">Quitar fondo</button><p class="muted" style="font-size:13px">Se ve fija detrás de las fotos y se recorta para llenar la pantalla: dejá lo importante en el centro. Conviene que sea oscura o suave para que se lean los textos. Se comprime sola a menos de 1 MB.</p>'+
+    '<label class="chk"><input type="checkbox" id="g_cc"'+(cc?' checked':'')+'> Usar colores propios (si no, queda el violeta de siempre)</label>'+
+    '<div class="grid g2" id="g_cols3" style="grid-template-columns:repeat(3,1fr)"><div><label class="f">Color de fondo</label><input type="color" id="g_bgc" value="'+(g.bg||'#120a24')+'" style="width:100%;height:44px"></div><div><label class="f">Color del texto</label><input type="color" id="g_txc" value="'+(g.text||'#ffffff')+'" style="width:100%;height:44px"></div><div><label class="f">Color de botones</label><input type="color" id="g_acc" value="'+(g.accent||'#ff3d9a')+'" style="width:100%;height:44px"></div></div>'+
+    '<div class="grid g2"><div><label class="f">Fotos por fila en el celular</label><select id="g_cols">'+opt('2','2 (más grandes)',g.cols!==3)+opt('3','3 (más chicas)',g.cols===3)+'</select></div><div><label class="chk" style="margin-top:28px"><input type="checkbox" id="g_count"'+(g.showCount!==false?' checked':'')+'> Mostrar cantidad de fotos</label><label class="chk"><input type="checkbox" id="g_dl"'+(g.allowDl!==false?' checked':'')+'> Permitir descargar desde la galería</label></div></div>'+
+    '<label class="f">Vista previa</label><div id="g_prev" style="border-radius:16px;overflow:hidden;position:relative;max-width:300px;margin:0 auto;aspect-ratio:9/14;border:1px solid rgba(255,255,255,.2)"></div>'+
+    (e.id?'<div class="row" style="margin-top:12px"><a class="btn sm ghost" href="'+linkFor('gal',e.id)+'" target="_blank" rel="noopener">🔗 Abrir la galería</a></div><p class="muted" style="font-size:13px">Guardá el evento para ver los cambios en la galería real.</p>':'<p class="muted" style="font-size:13px">Los logos y fondos se suben al guardar el evento.</p>')+
+    '';
+}
+function galRead(){
+  var cc=$('#g_cc').checked;
+  return {on:$('#g_on').checked,showAll:$('#g_showall').checked,btnText:$('#g_btn').value.trim(),dlMsg:$('#g_dlmsg').value.trim(),title:$('#g_title').value.trim(),subtitle:$('#g_sub').value.trim(),
+    showLogo:$('#g_showlogo').checked,bg:cc?$('#g_bgc').value:'',text:cc?$('#g_txc').value:'',accent:cc?$('#g_acc').value:'',cols:+$('#g_cols').value,showCount:$('#g_count').checked,allowDl:$('#g_dl').checked}
+}
+function galInit(){
+  if(!$('#g_on'))return;
+  var cur={logo:null,bg:null};
+  function prev(){
+    var g=galRead(),b=$('#g_prev');if(!b)return;
+    var bgc=g.bg||'#120a24',tx=g.text||'#fff',ac=g.accent||'linear-gradient(135deg,#ff3d9a,#7c5cff)';
+    var lg=g.showLogo?(cur.logo?'<img src="'+cur.logo+'" style="height:30px;max-width:120px;object-fit:contain" alt="">':'<span style="font-weight:800;font-size:12px">📸 OMG Photobooth</span>'):'';
+    function th(h){var o='';for(var i=0;i<h.length;i++)o+='<div style="background:rgba(255,255,255,.18);border-radius:3px;height:'+h[i]+'px;margin-bottom:6px"></div>';return '<div>'+o+'</div>'}
+    b.style.background=(cur.bg?'url('+cur.bg+') center/cover,':'')+bgc;b.style.color=tx;
+    b.innerHTML='<div style="padding:12px;text-align:center"><div style="min-height:30px;display:flex;justify-content:center;align-items:center;margin-bottom:4px">'+lg+'</div><div style="font-weight:800;font-size:15px">'+esc(g.title||(A.editing&&A.editing.name)||'Evento')+'</div><div style="font-size:11px;opacity:.75;margin:2px 0 8px">'+esc(g.subtitle||((g.showCount?'12 fotos · ':'')+'tocá una para verla'))+'</div><div style="display:grid;grid-template-columns:repeat('+g.cols+',1fr);gap:6px;text-align:left">'+th([60,44,60])+th([44,60,44])+(g.cols===3?th([60,44,50]):'')+'</div>'+(g.showAll?'<div style="margin-top:8px;display:inline-block;padding:7px 12px;border-radius:10px;font-size:11px;font-weight:700;background:'+ac+'">🖼️ '+esc(g.btnText||'Ver toda la galería')+'</div>':'')+'</div>';
+    $('#g_logorm').style.display=(cur.logo&&A.galLogo!==null&&(A.galLogo||(A.editing&&A.editing.gal&&A.editing.gal.hasLogo)))?'':'none';
+    $('#g_bgrm').style.display=cur.bg?'':'none';
+    ['g_bgc','g_txc','g_acc'].forEach(function(id){$('#'+id).disabled=!$('#g_cc').checked});
+  }
+  var e=A.editing||{};
+  if(e.id&&e.gal&&(e.gal.hasLogo||e.gal.hasBg))api('getGal',e.id).then(function(r){if(A.galLogo===undefined&&e.gal.hasLogo)cur.logo=r.logo;if(A.galBg===undefined)cur.bg=r.bgImg;prev()}).catch(function(){});
+  $$('#g_on,#g_showall,#g_btn,#g_dlmsg,#g_title,#g_sub,#g_showlogo,#g_cc,#g_bgc,#g_txc,#g_acc,#g_cols,#g_count,#g_dl').forEach(function(x){x.oninput=prev;x.onchange=prev});
+  $('#g_logo').onchange=function(){var f=this.files[0];if(!f)return;downscale(f,800,'image/png').then(function(d){A.galLogo=d;cur.logo=d;prev();toast('Logo cargado: se guarda al guardar el evento')}).catch(function(x){toast(x.message)})};
+  $('#g_bg').onchange=function(){var f=this.files[0];if(!f)return;downscale(f,1920,'image/jpeg',.8).then(function(d){A.galBg=d;cur.bg=d;prev();toast('Fondo cargado: se guarda al guardar el evento')}).catch(function(x){toast(x.message)})};
+  $('#g_logorm').onclick=function(){A.galLogo=null;cur.logo=null;prev();toast('Se quita el logo propio al guardar')};
+  $('#g_bgrm').onclick=function(){A.galBg=null;cur.bg=null;prev();toast('Se quita el fondo al guardar')};
+  prev();
+}
 function viewForm(){
-  TABST.f=A.keepTab||'datos';A.keepTab=null;A.tiraData=undefined;A.camSel=camDev()?{id:camDev().id,label:camDev().label||''}:((A.editing&&A.editing.camId)?{id:A.editing.camId,label:A.editing.camLabel||''}:null);
+  TABST.f=A.keepTab||'datos';A.keepTab=null;A.tiraData=undefined;A.galLogo=undefined;A.galBg=undefined;A.camSel=camDev()?{id:camDev().id,label:camDev().label||''}:((A.editing&&A.editing.camId)?{id:A.editing.camId,label:A.editing.camLabel||''}:null);
   var e=A.editing||{},isNew=!e.id;
   var sel=e.styles||['caricatura','oleo','popart'];
   var emode=e.mode||((e.styles&&e.styles.length&&e.styles.every(function(k){return k==='foto'||k==='photobooth'}))?'photobooth':'ai'),elay=e.pbLayout||((e.styles&&e.styles.indexOf('photobooth')>=0)?'strip':(e.id?'frame':'strip'));
@@ -1546,7 +1609,7 @@ function viewForm(){
     '<div class="grid g2"><div><label class="f">Texto del botón</label><input type="text" id="f_mbtn" maxlength="40" value="'+esc(e.mailBtn||'')+'" placeholder="Ver y descargar"></div>'+
     '<div><label class="f">Pie del mail</label><input type="text" id="f_mfoot" maxlength="160" value="'+esc(e.mailFooter||'')+'" placeholder="OMG Photobooth · WhatsApp 11 7109-1586"></div></div>'+
     '<div class="card" style="margin-top:14px"><label class="f">Probar el mail</label><div class="row"><input type="email" id="f_mtest" style="flex:1;min-width:200px" placeholder="tu@mail.com" autocapitalize="off" value="'+esc(testMail())+'"><button class="btn sm" id="f_mtestgo" type="button">📧 Enviar mail de prueba</button></div><p class="muted" style="font-size:13px">Usa los textos de arriba aunque no los hayas guardado. Llega sin la foto adjunta.</p><div id="f_mtestmsg"></div></div>'+
-    '</div>'+paneOpen('f','ej')+
+    '</div>'+paneOpen('f','gal')+galPaneHtml(e)+'</div>'+paneOpen('f','ej')+
     '<h3 style="margin-top:4px">🖼️ Ejemplos de este evento</h3><p class="muted">Las fotitos que ve el invitado al elegir estilo. Cada evento arranca con los ejemplos básicos; acá los cambiás solo para este evento.</p>'+
     (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los ejemplos.</p>':
     '<label class="f">Foto base para generar ejemplos</label><input type="file" id="s_exphoto" accept="image/*"> <span class="muted" id="s_exinfo"></span>'+
@@ -1723,22 +1786,23 @@ function bindForm(){
     api('sendTestMail',A.token,to,{id:(A.editing&&A.editing.id)||'',name:$('#f_name').value.trim(),mode:$('#f_mode').value,pbLayout:$('#f_layout').value,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim()})
       .then(function(){msg.innerHTML='<div class="ok">📧 Listo, revisá tu bandeja (y el spam)</div>'}).catch(function(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>'}).then(function(){mt.disabled=false;mt.textContent='📧 Enviar mail de prueba'});
   };
+  galInit();
   $('#f_cancel').onclick=function(){A.tab='events';renderAdmin()};
   $('#f_save').onclick=function(){
     var b=$('#f_save'),styles=$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value});
     var name=$('#f_name').value.trim();
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:galRead()};
     b.disabled=true;b.textContent='Guardando…';var keepTab=TABST.f;
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
     p.then(function(ev){
       var fp=(A.frameData!==undefined)?api('saveFrame',A.token,ev.id,A.frameData,'v'):null;
-      return Promise.resolve(fp).then(function(){return (A.frameHData!==undefined)?api('saveFrame',A.token,ev.id,A.frameHData,'h'):null}).then(function(){return (A.tiraData!==undefined)?api('saveTira',A.token,ev.id,A.tiraData):null}).then(function(){return api('listEvents',A.token)}).then(function(l){A.events=l;
+      return Promise.resolve(fp).then(function(){return (A.frameHData!==undefined)?api('saveFrame',A.token,ev.id,A.frameHData,'h'):null}).then(function(){return (A.tiraData!==undefined)?api('saveTira',A.token,ev.id,A.tiraData):null}).then(function(){return (A.galLogo!==undefined)?api('saveGalImage',A.token,ev.id,'logo',A.galLogo):null}).then(function(){return (A.galBg!==undefined)?api('saveGalImage',A.token,ev.id,'bg',A.galBg):null}).then(function(){return api('listEvents',A.token)}).then(function(l){A.events=l;
         if(ev.calendarError)toast('Evento guardado, pero no se pudo agendar: '+ev.calendarError);else toast('Evento guardado ✔︎');
         var se=l.filter(function(x){return x.id===ev.id})[0];
-        if(se){A.editing=se;A.frameData=undefined;A.frameHData=undefined;A.keepTab=keepTab;A.tab='form';renderAdmin();
+        if(se){A.editing=se;A.frameData=undefined;A.frameHData=undefined;A.galLogo=undefined;A.galBg=undefined;A.keepTab=keepTab;A.tab='form';renderAdmin();
           if(se.hasFrame||se.hasFrameH)api('getEvent',se.id).then(function(r){var p=$('#f_prev'),q=$('#f_prevh');if(r.frame&&p){p.src=r.frame;p.style.display='block'}if(r.frameH&&q){q.src=r.frameH;q.style.display='block'}}).catch(function(){})}
         else{A.tab='events';renderAdmin()}});
     }).catch(function(e){b.disabled=false;b.textContent='Guardar evento';$('#f_err').innerHTML='<div class="err">'+esc(e.message)+'</div>'});
