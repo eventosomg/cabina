@@ -1544,8 +1544,16 @@ function adminAct(act,id,btn){
     btn.disabled=true;btn.textContent='Duplicando…';
     api('duplicateEvent',A.token,id).then(function(ne){A.events.unshift(ne);adminAct('edit',ne.id,null);toast('Evento duplicado: cambiá el nombre y la fecha y guardá')}).catch(function(e){btn.disabled=false;btn.textContent='⧉ Duplicar';toast(e.message)})
   }else if(act==='del'){
-    if(btn.getAttribute('data-sure')){api('deleteEvent',A.token,id).then(function(){A.events=A.events.filter(function(e){return e.id!==id});renderAdmin();toast('Evento enviado a la papelera de Drive')}).catch(function(e){toast(e.message)})}
-    else{btn.setAttribute('data-sure','1');btn.textContent='¿Seguro? Tocá de nuevo';setTimeout(function(){btn.removeAttribute('data-sure');btn.textContent='🗑'},3500)}
+    var dv=document.createElement('div');
+    dv.style.cssText='position:fixed;inset:0;background:#000d;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
+    dv.innerHTML='<div class="card" style="max-width:380px;width:100%;text-align:center"><h3 style="margin-top:0">Eliminar evento</h3><p>Vas a eliminar <b>'+esc(ev.name)+'</b>. Va a la papelera de Drive.</p><p class="muted">Para confirmar, escribí la palabra <b>eliminar</b>.</p><input type="text" id="delw" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="eliminar" style="text-align:center"><div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm danger" id="delok" disabled>Eliminar</button><button class="btn sm ghost" id="delno">Cancelar</button></div></div>';
+    document.body.appendChild(dv);
+    var dw=dv.querySelector('#delw'),dok=dv.querySelector('#delok');
+    dw.oninput=function(){dok.disabled=dw.value.trim().toLowerCase()!=='eliminar'};
+    dv.querySelector('#delno').onclick=function(){dv.remove()};
+    dok.onclick=function(){if(dw.value.trim().toLowerCase()!=='eliminar')return;dok.disabled=true;dok.textContent='Eliminando…';
+      api('deleteEvent',A.token,id).then(function(){dv.remove();A.events=A.events.filter(function(e){return e.id!==id});renderAdmin();toast('Evento enviado a la papelera de Drive')}).catch(function(e){dok.textContent='Eliminar';dok.disabled=false;toast(e.message)})};
+    setTimeout(function(){dw.focus()},50);
   }else if(act==='qr'){
     var url=linkFor('gal',id),d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:#000d;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center';
