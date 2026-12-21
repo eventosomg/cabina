@@ -1117,11 +1117,11 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['prompt','✏️ Prompt extra'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío']];
+var FORM_TABS=[['datos','📝 Datos'],['estilos','🎨 Estilos'],['marcos','🖼️ Marcos'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['pb','📸 Photobooth'],['firma','✍️ Firma'],['ai','✨ AI'],['print','🖨 Impresión'],['envio','📧 Envío']];
 function applyMode(){
   var m=$('#f_mode').value,l=$('#f_layout').value,pb=m==='photobooth';
   var lw=$('#f_layoutw');if(lw)lw.style.display=pb?'':'none';
-  var show={estilos:!pb,ej:!pb,prompts:!pb,prompt:!pb,firma:!pb,ai:pb,marcos:!pb||l==='frame',pb:pb&&l==='strip'};
+  var show={estilos:!pb,ej:!pb,prompts:!pb,firma:!pb,ai:pb,marcos:!pb||l==='frame',pb:pb&&l==='strip'};
   $$('.stab[data-pg="f"]').forEach(function(t){var k=t.getAttribute('data-pk');t.style.display=(k in show&&!show[k])?'none':''});
   if(TABST.f in show&&!show[TABST.f]){TABST.f='datos';$$('.stab[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pk')==='datos')});$$('.pane[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')==='datos')})}
 }
@@ -1228,10 +1228,6 @@ function viewForm(){
     '<input type="file" id="f_frameh" accept="image/png">'+
     '<div class="row" style="margin-top:10px"><div class="chk-bg" style="border-radius:14px;padding:8px;min-height:80px;min-width:80px"><img id="f_prevh" style="max-height:160px;max-width:100%;display:'+((e.hasFrameH)?'block':'none')+'" alt=""></div>'+
     (e.hasFrameH?'<button class="btn sm ghost" id="f_rmframeh">Quitar marco horizontal</button>':'')+'</div>'+
-    '</div>'+paneOpen('f','prompt')+
-    '<label class="f">Instrucciones extra para este evento (opcional)</label>'+
-    '<textarea id="f_pextra" maxlength="800" rows="6" placeholder="Ej: Fondo navideño con luces y copos de nieve. Todos con gorro de Papá Noel.">'+esc(e.promptExtra||'')+'</textarea>'+
-    '<p class="muted">Se suman al prompt de los estilos con IA, solo en este evento. Las reglas de cada estilo (y no modificar las caras) siguen valiendo. El prompt completo de cada estilo se edita en Ajustes → Prompts.</p>'+
     '</div>'+paneOpen('f','pb')+pbPaneHtml(e)+
     '</div>'+paneOpen('f','ai')+
     '<h3 style="margin-top:4px">✨ AI en Photobooth</h3><p class="muted">Opcional. Si la prendés, cada foto se retoca con IA siguiendo tu prompt antes de entrar en la tira o el marco. Cada foto usa crédito de OpenAI y suma unos segundos de espera. Las caras no se modifican.</p>'+
@@ -1379,7 +1375,7 @@ function bindForm(){
     var name=$('#f_name').value.trim();
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,makeVideo:$('#f_video').checked,promptExtra:$('#f_pextra').value.trim(),addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,sigFont:$('#f_sigfont').value,mode:$('#f_mode').value,pbLayout:$('#f_layout').value,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots};
     b.disabled=true;b.textContent='Guardando…';
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
