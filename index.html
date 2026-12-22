@@ -930,7 +930,9 @@ function bootBooth(mode){
   B.mode=mode;
   if(mode==='kiosk'){var kb=document.createElement('div');kb.className='kbar';
     kb.innerHTML='<button id="k_home">← Volver</button>';document.body.appendChild(kb);
-    $('#k_home').onclick=leaveCabin}
+    $('#k_home').onclick=function(){leaveCabin()};
+    /* al entrar a la cabina se cierra la sesion del panel: para volver hay que poner el PIN */
+    try{sessionStorage.removeItem('omg_t')}catch(e){}}
   if(!BOOT.ev){$app.innerHTML='<div class="center"><h2>Falta el evento</h2><p>Abrí este link desde el panel de administración.</p></div>';return}
   $app.innerHTML='<div class="center"><div class="spinner"></div><p>Cargando…</p></div>';
   api('getEvent',BOOT.ev).then(function(ev){
@@ -1097,14 +1099,35 @@ function renderBooth(){
 /* ---- AI BOOTH: cámara en vivo (pide permiso y muestra la vista previa); si no se puede, usa la cámara del dispositivo ---- */
 /* la cabina va directo al visor si el evento tiene un solo modo */
 function kDirect(){var hasAi=B.ev.styles.length>0;return !!(B.aiStrip||(hasAi&&!B.pbOn&&liveOk())||(B.pbOn&&!hasAi))}
-/* sale al panel, al mismo evento */
-function leaveCabin(){
-  if(navigator.onLine===false){toast('Sin internet: no se puede volver al panel');return}
-  try{sessionStorage.setItem('omg_ev',BOOT.ev)}catch(e){}
-  pbStopCam();clearTimeout(B.idle);goTop(BOOT.base);
+/* sale al panel, al mismo evento: pide el PIN para que un invitado no llegue al panel */
+function leaveCabin(onStay){
+  if(navigator.onLine===false){toast('Sin internet: no se puede volver al panel');if(onStay)onStay();return}
+  askPin(function(t){
+    try{sessionStorage.setItem('omg_t',t);sessionStorage.setItem('omg_ev',BOOT.ev)}catch(e){}
+    pbStopCam();clearTimeout(B.idle);goTop(BOOT.base);
+  },onStay);
 }
-/* Cancelar: en la cabina vuelve al evento; en el celular del invitado (o si hay dos modos para elegir) vuelve al inicio */
-function cancelBooth(){pbStopCam();if(B.mode==='kiosk'&&kDirect()&&navigator.onLine!==false){leaveCabin();return}resetBooth()}
+function askPin(onOk,onStay){
+  if($('#pinbox'))return;
+  var d=document.createElement('div'),tm;d.id='pinbox';
+  d.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(10,5,25,.93);display:flex;align-items:flex-start;justify-content:center;padding:16vh 20px 0';
+  d.innerHTML='<form class="card" style="width:min(92vw,340px);text-align:center"><h3 style="margin-top:0">PIN para salir</h3><input type="password" id="pin_in" inputmode="numeric" autocomplete="off" maxlength="8"><div id="pin_err" class="muted" style="min-height:22px;margin:6px 0"></div>'+
+    '<div class="row" style="justify-content:center"><button class="btn" type="submit" id="pin_ok">Salir</button><button class="btn ghost" type="button" id="pin_no">Seguir en la cabina</button></div></form>';
+  document.body.appendChild(d);
+  var inp=d.querySelector('#pin_in'),err=d.querySelector('#pin_err'),ok=d.querySelector('#pin_ok'),closed=false;
+  function close(){closed=true;clearTimeout(tm);d.remove()}
+  function stay(){close();if(onStay)onStay()}
+  function arm(){clearTimeout(tm);tm=setTimeout(stay,20000)}
+  inp.oninput=arm;d.querySelector('#pin_no').onclick=stay;
+  d.querySelector('form').onsubmit=function(e){
+    e.preventDefault();if(!inp.value||ok.disabled)return;
+    clearTimeout(tm);ok.disabled=true;err.textContent='Verificando…';
+    api('adminLogin',inp.value).then(function(t){if(closed)return;close();onOk(t)}).catch(function(x){if(closed)return;ok.disabled=false;inp.value='';err.textContent=x.message;inp.focus();arm()});
+  };
+  arm();inp.focus();
+}
+/* Cancelar: en la cabina vuelve al evento (con PIN); en el celular del invitado (o si hay dos modos para elegir) vuelve al inicio */
+function cancelBooth(){pbStopCam();if(B.mode==='kiosk'&&kDirect()&&navigator.onLine!==false){clearTimeout(B.idle);leaveCabin(resetBooth);return}resetBooth()}
 function autoStart(){
   if(B.mode!=='kiosk'||!B.ev)return;
   if(B.aiStrip){aiStripStart();return}
@@ -1571,11 +1594,11 @@ function openLightbox(evId,list,start,noDl,noSheet,onDel){
   function go(n){idx=(idx+n+list.length)%list.length;render()}
   function key(e){if(e.key==='Escape')close();else if(e.key==='ArrowLeft')go(-1);else if(e.key==='ArrowRight')go(1)}
   function render(){
-    var p=list[idx],sv=saveBtnHtml(p.imageId,'Descargar');
+    var p=list[idx],sv=saveBtnHtml(p.imageId,'Descargar foto');
     d.innerHTML='<div class="muted" style="flex:none;text-align:center">'+(idx+1)+' / '+list.length+(p.name?' · '+esc(p.name):'')+'</div>'+
       '<div class="pic"><img data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,1600)+'" alt="">'+(list.length>1?'<button class="nv l" id="lprev" aria-label="Anterior">‹</button><button class="nv r" id="lnext" aria-label="Siguiente">›</button>':'')+'</div>'+
-      '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar</a>')+
-      (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?(saveBtnHtml(p.videoId,'Video a Fotos','ghost')||'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Video</a>'):''))+
+      '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar foto</a>')+
+      (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?(saveBtnHtml(p.videoId,'Descargar video','ghost')||'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Descargar video</a>'):''))+
       (onDel?'<button class="btn ghost" id="lbdel">🗑️ Eliminar</button>':'')+'<button class="btn ghost" id="lbx">← Volver a la galería</button></div>';
     d.querySelector('#lbx').onclick=close;
     var dl=d.querySelector('#lbdel');if(dl)dl.onclick=function(){close();onDel(p)};
@@ -1635,6 +1658,7 @@ function openBackEvent(){
   if(id&&evById(id))adminAct('edit',id);
 }
 function bootAdmin(){
+  window.addEventListener('pageshow',function(e){var t=null;try{t=sessionStorage.getItem('omg_t')}catch(x){}if(e.persisted&&!t)location.reload()});
   try{A.token=sessionStorage.getItem('omg_t')}catch(e){}
   if(A.token){api('listEvents',A.token).then(function(l){A.events=l;return api('getSettings',A.token)}).then(function(s){A.settings=s;renderAdmin();openBackEvent()}).catch(function(){A.token=null;renderLogin()})}
   else renderLogin();
