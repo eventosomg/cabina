@@ -1730,7 +1730,7 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['cam','📷 Cámara'],['marcos','🖼️ Marcos'],['ai','✨ IA'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['print','🖨 Impresión'],['envio','📧 Envío'],['gal','🖼 Galería']];
+var FORM_TABS=[['datos','📝 Datos'],['cam','📷 Cámara'],['marcos','🖼️ Marcos'],['ai','✨ IA'],['ej','🖼️ Ejemplos'],['print','🖨 Impresión'],['envio','📧 Envío'],['gal','🖼 Galería']];
 function applyMode(){
   var l=layoutVal(),half=$('#f_layout').value==='half',ai=$('#f_aion').checked;
   var hh=$('#mk_halfhint'),tw=$('#mk_twinw');if(hh)hh.style.display=half?'':'none';if(tw)tw.style.display=half?'':'none';
@@ -1740,7 +1740,7 @@ function applyMode(){
   if(ab)ab.style.display=ai?'':'none';
   if(vw)vw.style.display=l==='frame'?'':'none';
   if(cb&&pc)cb.style.display=pc.checked?'':'none';
-  var show={ej:ai,prompts:ai},sw=$('#f_sigw');if(sw)sw.style.display=l==='frame'?'':'none';
+  var show={ej:ai},sw=$('#f_sigw');if(sw)sw.style.display=l==='frame'?'':'none';
   $$('.stab[data-pg="f"]').forEach(function(t){var k=t.getAttribute('data-pk');t.style.display=(k in show&&!show[k])?'none':''});
   if(TABST.f in show&&!show[TABST.f]){TABST.f='datos';$$('.stab[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pk')==='datos')});$$('.pane[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')==='datos')})}
 }
@@ -2031,9 +2031,6 @@ function viewForm(){
     (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los ejemplos.</p>':
     '<label class="f">Foto base para generar ejemplos</label><input type="file" id="s_exphoto" accept="image/*"> <span class="muted" id="s_exinfo"></span>'+
     '<div class="row" style="margin:10px 0"><button class="btn" id="s_exall">✨ Generar todos los ejemplos</button></div><div id="ev_ex"><p class="muted">Cargando…</p></div>')+
-    '</div>'+paneOpen('f','prompts')+
-    '<h3 style="margin-top:4px">📝 Prompts de estilos de este evento</h3><p class="muted">El texto que se le manda a la IA en cada estilo. Cada evento arranca con los prompts básicos; lo que cambies acá vale solo para este evento. “Volver al básico” lo restaura.</p>'+
-    (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los prompts.</p>':'<div id="pr_box"><p class="muted">Cargando…</p></div>')+
     '</div>'+
     '<div id="f_err"></div>'+
     '<div class="row" style="margin-top:14px"><button class="btn" id="f_save">Guardar evento</button>'+'<button class="btn ghost" id="f_cancel">Cancelar</button></div></div>';
@@ -2391,7 +2388,7 @@ function aiPhotoBind(){
   };
 }
 function evStylesLoad(){
-  api('getEventStyles',A.token,A.editing.id).then(function(l){EVS=l;evRenderEx();renderPrompts(l)}).catch(function(e){var m='<div class="err">'+esc(e.message)+'</div>',a=$('#ev_ex'),b=$('#pr_box');if(a)a.innerHTML=m;if(b)b.innerHTML=m});
+  api('getEventStyles',A.token,A.editing.id).then(function(l){EVS=l;evRenderEx()}).catch(function(e){var m='<div class="err">'+esc(e.message)+'</div>',a=$('#ev_ex'),b=$('#pr_box');if(a)a.innerHTML=m;if(b)b.innerHTML=m});
 }
 function evRenderEx(){
   var b=$('#ev_ex');if(!b)return;
