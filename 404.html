@@ -930,14 +930,14 @@ function bootBooth(mode){
   B.mode=mode;
   if(mode==='kiosk'){var kb=document.createElement('div');kb.className='kbar';
     kb.innerHTML='<button id="k_home">← Volver</button>';document.body.appendChild(kb);
-    $('#k_home').onclick=function(){goTop(BOOT.base)}}
+    $('#k_home').onclick=leaveCabin}
   if(!BOOT.ev){$app.innerHTML='<div class="center"><h2>Falta el evento</h2><p>Abrí este link desde el panel de administración.</p></div>';return}
   $app.innerHTML='<div class="center"><div class="spinner"></div><p>Cargando…</p></div>';
   api('getEvent',BOOT.ev).then(function(ev){
     if(ev.camfx)cfxSeed(ev.camfx);
     B.ev=ev;B.half=!!(ev.pbLayout==='frame'&&ev.frameSize==='half');B.aiStrip=!!(ev.ai&&ev.pbLayout==='strip');B.pbOn=B.aiStrip||ev.styles.some(function(s){return s.pb});ev.styles=ev.styles.filter(function(s){return !s.pb});B.style=ev.styles[0]?ev.styles[0].key:null;
     return Promise.all([ev.frame?loadImg(ev.frame):null,ev.frameH?loadImg(ev.frameH):null,loadFonts(),ev.tira?loadImg(ev.tira):null]).then(function(r){B.frameImg=r[0];B.frameImgH=r[1];B.tiraImg=r[3]});
-  }).then(function(){renderBooth();autoStart()}).catch(function(e){$app.innerHTML='<div class="center"><h2>Ups</h2><div class="err">'+esc(e.message)+'</div></div>'});
+  }).then(function(){renderBooth()}).catch(function(e){$app.innerHTML='<div class="center"><h2>Ups</h2><div class="err">'+esc(e.message)+'</div></div>'});
 }
 var SIG_FONTS=[['caveat','Caveat','Natural'],['dancing','Dancing Script','Cursiva'],['greatvibes','Great Vibes','Elegante'],['allura','Allura','Caligrafía fina'],['sacramento','Sacramento','Firma fina'],['apple','Homemade Apple','Lapicera'],['saint','Mrs Saint Delafield','Firma clásica'],['beanie','Reenie Beanie','Marcador'],['pacifico','Pacifico','Redondeada'],['satisfy','Satisfy','Pincel'],['kristi','Kristi','Fina y larga'],['yellowtail','Yellowtail','Retro'],['marck','Marck Script','Cursiva rápida'],['shadows','Shadows Into Light','Marcador fino'],['rainbow','Over the Rainbow','Infantil'],['nothing','Nothing You Could Do','Rápida'],['belle','La Belle Aurore','Antigua'],['zeyada','Zeyada','Lapicera suelta'],['rocksalt','Rock Salt','Marcador grueso'],['cookie','Cookie','Dulce'],['parisienne','Parisienne','Elegante clásica'],['herr','Herr Von Muellerhoff','Firma elegante'],['meddon','Meddon','Pluma antigua'],['playball','Playball','Deportiva'],['kaushan','Kaushan Script','Pincel seco'],['courgette','Courgette','Redonda'],['allison','Allison','Firma ligera'],['meaculpa','Mea Culpa','Caligrafía moderna'],['whisper','Whisper','Trazo fino'],['birthstone','Birthstone','Romántica'],['squarepeg','Square Peg','Casual'],['ephesis','Ephesis','Caligrafía suelta']];
 var SIG_COLORS=[['black','Negro','#1b1b1f'],['blue','Azul tinta','#1d3a8a'],['burgundy','Bordó','#7a1530'],['gold','Dorado','#a8791a']];
@@ -1043,6 +1043,8 @@ function renderBooth(){
   clearTimeout(B.idle);
   if(/^pb/.test(B.step)){renderPB();return}
   if(B.step==='aicam'){renderAiCam();return}
+  /* en la cabina no hay pantalla de inicio: si hay un solo modo va directo a la camara */
+  if(B.step==='welcome'&&B.mode==='kiosk'&&kDirect()){autoStart();return}
   var h='';
   if(B.step==='welcome'){
     h='<div class="center">'+
@@ -1082,7 +1084,7 @@ function renderBooth(){
       (s&&s.mailed?'<div class="ok">📧 Te lo mandamos por mail</div>':'')+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
       (B.mode==='kiosk'&&(s||B.error)?'<div class="pbprog" style="margin:14px auto 0;width:min(70vw,360px)"><i id="aibar"></i></div>':'')+'<button class="btn ghost" id="again" style="margin-top:14px">Hacer otro dibujo</button></div>';
-    if(B.mode==='kiosk'){var aiT=(s||B.error)?30000:240000;B.aiT0=Date.now();B.aiD=aiT;B.idle=setTimeout(function(){if(B.step==='result'){resetBooth();autoStart()}},aiT)}
+    if(B.mode==='kiosk'){var aiT=(s||B.error)?30000:240000;B.aiT0=Date.now();B.aiD=aiT;B.idle=setTimeout(function(){if(B.step==='result'){resetBooth()}},aiT)}
     if(B.mode==='kiosk'&&printOk()&&B.ev.pb&&B.ev.pb.auto&&B.autoFor!==B.final){B.autoFor=B.final;var fin=B.final;setTimeout(function(){printFinal(fin,(B.ev.pb&&B.ev.pb.copies)||1)},900)}
   }
   swapApp(h,B.step);
@@ -1093,7 +1095,16 @@ function renderBooth(){
 
 
 /* ---- AI BOOTH: cámara en vivo (pide permiso y muestra la vista previa); si no se puede, usa la cámara del dispositivo ---- */
-/* al abrir la cabina (o hacer otra foto) va directo al visor si el evento tiene un solo modo */
+/* la cabina va directo al visor si el evento tiene un solo modo */
+function kDirect(){var hasAi=B.ev.styles.length>0;return !!(B.aiStrip||(hasAi&&!B.pbOn&&liveOk())||(B.pbOn&&!hasAi))}
+/* sale al panel, al mismo evento */
+function leaveCabin(){
+  if(navigator.onLine===false){toast('Sin internet: no se puede volver al panel');return}
+  try{sessionStorage.setItem('omg_ev',BOOT.ev)}catch(e){}
+  pbStopCam();clearTimeout(B.idle);goTop(BOOT.base);
+}
+/* Cancelar: en la cabina vuelve al evento; en el celular del invitado (o si hay dos modos para elegir) vuelve al inicio */
+function cancelBooth(){pbStopCam();if(B.mode==='kiosk'&&kDirect()&&navigator.onLine!==false){leaveCabin();return}resetBooth()}
 function autoStart(){
   if(B.mode!=='kiosk'||!B.ev)return;
   if(B.aiStrip){aiStripStart();return}
@@ -1127,7 +1138,7 @@ function renderAiCam(){
     }
     var p=v.play();if(p&&p.catch)p.catch(function(){});
   }).catch(fail);
-  $('#aicancel').onclick=function(){pbStopCam();resetBooth()};
+  $('#aicancel').onclick=cancelBooth;
   if($('#aialb'))$('#aialb').onclick=openAlbum;
   $('#aistage').classList.add('tap');
   $('#aistage').onclick=function(){var g=$('#aigo');if(g&&g.style.display!=='none')g.click()};
@@ -1162,12 +1173,12 @@ function bindBooth(){
     })}).catch(function(e){toast('No pude leer la foto: '+e.message)});
   });
   var br=$('#brand');
-  if(br&&B.mode==='kiosk'){var n=0,tt;br.addEventListener('click',function(){n++;clearTimeout(tt);tt=setTimeout(function(){n=0},1500);if(n>=5)goTop(BOOT.base)})}
+  if(br&&B.mode==='kiosk'){var n=0,tt;br.addEventListener('click',function(){n++;clearTimeout(tt);tt=setTimeout(function(){n=0},1500);if(n>=5)leaveCabin()})}
   $$('.sty').forEach(function(el){el.addEventListener('click',function(){readOpts();B.style=el.getAttribute('data-style');renderBooth()})});
   $$('[data-or]').forEach(function(el){el.addEventListener('click',function(){readOpts();B.orient=el.getAttribute('data-or');renderBooth()})});
   var bk=$('#back');if(bk)bk.addEventListener('click',function(){readOpts();B.step='welcome';renderBooth()});
   var go=$('#go');if(go)go.addEventListener('click',function(){readOpts();if(isRaw())startRaw();else startGenerate()});
-  var ag=$('#again');if(ag)ag.addEventListener('click',function(){resetBooth();autoStart()});
+  var ag=$('#again');if(ag)ag.addEventListener('click',function(){resetBooth()});
   var ps=$('#pbstart');if(ps)ps.addEventListener('click',B.aiStrip?aiStripStart:pbBegin);
   var as=$('#aistart');if(as)as.addEventListener('click',function(){B.step='aicam';renderBooth()});
   var rp=$('#rawprev');if(rp)loadImg(B.selfieHi||B.selfie).then(function(im){rp.src=composeFinal(im,700)});
@@ -1280,7 +1291,7 @@ function renderPB(){
       '<div class="center" style="min-height:0;padding:0"><h2 style="margin-top:14px">Elegí tu estilo</h2></div>'+
       '<div class="styles">'+B.ev.styles.map(function(s){return '<div class="sty'+(s.ex?' hasex':'')+(s.key===B.style?' on':'')+'" data-style="'+s.key+'">'+(s.ex?'<img class="ex" src="'+s.ex+'" alt=""><span class="l">'+esc(s.label)+'</span>':'<span class="e">'+s.emoji+'</span>'+esc(s.label))+'</div>'}).join('')+'</div>'+
       '<div class="center" style="min-height:0;padding:22px 0"><button class="btn big" id="pbstgo">📸 ¡Empezar!</button></div></div>';
-    if(B.mode==='kiosk')B.idle=setTimeout(function(){if(B.step==='pbstyle'){resetBooth();autoStart()}},90000);
+    if(B.mode==='kiosk')B.idle=setTimeout(function(){if(B.step==='pbstyle'){resetBooth()}},90000);
   }else if(B.step==='pbai'){
     h='<div class="center"><div class="spinner"></div><h2>Retocando tus fotos con IA ✨</h2><p class="muted">Un momentito…</p></div>';
   }else if(B.step==='pbnative'){
@@ -1315,7 +1326,7 @@ function renderPB(){
 }
 function bindPB(){
   if(B.step==='pbstyle'){$$('.sty').forEach(function(el){el.onclick=function(){B.style=el.getAttribute('data-style');renderPB()}});var sg=$('#pbstgo');if(sg)sg.onclick=pbBegin}
-  var c=$('#pbcancel');if(c)c.onclick=function(){pbStopCam();resetBooth()};
+  var c=$('#pbcancel');if(c)c.onclick=cancelBooth;
   if(B.step==='pbcam'){
     pbOpenCam();
     $('#pbgo').onclick=function(){if(!PB.stream){toast('Esperá que se prenda la cámara');return}pbRun()};
@@ -1618,9 +1629,13 @@ function bootDl(){
    PANEL DE ADMINISTRACION
    ====================================================== */
 var A={token:null,events:[],settings:null,tab:'events',editing:null,frameData:undefined,gallery:null};
+function openBackEvent(){
+  var id=null;try{id=sessionStorage.getItem('omg_ev');sessionStorage.removeItem('omg_ev')}catch(e){}
+  if(id&&evById(id))adminAct('edit',id);
+}
 function bootAdmin(){
   try{A.token=sessionStorage.getItem('omg_t')}catch(e){}
-  if(A.token){api('listEvents',A.token).then(function(l){A.events=l;return api('getSettings',A.token)}).then(function(s){A.settings=s;renderAdmin()}).catch(function(){A.token=null;renderLogin()})}
+  if(A.token){api('listEvents',A.token).then(function(l){A.events=l;return api('getSettings',A.token)}).then(function(s){A.settings=s;renderAdmin();openBackEvent()}).catch(function(){A.token=null;renderLogin()})}
   else renderLogin();
 }
 function renderLogin(msg){
@@ -1632,7 +1647,7 @@ function renderLogin(msg){
   function go(){
     var b=$('#login');b.disabled=true;
     api('adminLogin',pin.value).then(function(t){A.token=t;try{sessionStorage.setItem('omg_t',t)}catch(e){}
-      return Promise.all([api('listEvents',t),api('getSettings',t)])}).then(function(r){A.events=r[0];A.settings=r[1];renderAdmin()}).catch(function(e){renderLogin(e.message)});
+      return Promise.all([api('listEvents',t),api('getSettings',t)])}).then(function(r){A.events=r[0];A.settings=r[1];renderAdmin();openBackEvent()}).catch(function(e){renderLogin(e.message)});
   }
   $('#login').onclick=go;pin.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
 }
