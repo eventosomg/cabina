@@ -878,9 +878,10 @@ function curFrame(){
   return rawOrient()==='h'?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH);
 }
 /* formato 1200x900: tamano fijo de la foto final segun la orientacion */
-function halfDims(){var F=halfFrame(rawOrient()),o=F?(F.naturalWidth>F.naturalHeight?'h':'v'):rawOrient();return o==='h'?{w:1200,h:900}:{w:900,h:1200}}
+function halfDims(){var F=halfFrame(rawOrient()),o=F?(F.naturalWidth>F.naturalHeight?'h':'v'):rawOrient();return o==='h'?{w:1240,h:922}:{w:922,h:1240}}
 function drawCoverClip(ctx,img,x,y,w,h){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();drawCover(ctx,img,x,y,w,h);ctx.restore()}
 /* zona transparente del marco (donde se ve la foto), en fracciones 0..1 */
+function slotOf(F){var ev=B&&B.ev,s=ev&&(F===B.frameImg?ev.frameSlotV:(F===B.frameImgH?ev.frameSlotH:null));if(s&&+s.w>0&&+s.h>0)return {x:+s.x,y:+s.y,w:+s.w,h:+s.h};return frameOpening(F)}
 function frameOpening(F){
   if(F._op)return F._op;
   var s=Math.min(1,240/Math.max(F.naturalWidth,F.naturalHeight)),w=Math.max(1,Math.round(F.naturalWidth*s)),h=Math.max(1,Math.round(F.naturalHeight*s));
@@ -898,9 +899,9 @@ function frameOpening(F){
 function layoutFor(img,W){
   var F=curFrame();
   if(F){
-    var H=B.half?Math.round(W*halfDims().h/halfDims().w):Math.round(W*F.naturalHeight/F.naturalWidth),o=frameOpening(F);
-    var O={x:Math.round(o.x*W),y:Math.round(o.y*H),w:Math.round(o.w*W),h:Math.round(o.h*H)},b=sigBand(O.w,O.h);
-    return {W:W,H:H,F:F,pic:{x:O.x-3,y:O.y-3,w:O.w+6,h:O.h-b+3},sig:b?{x:O.x,y:O.y+O.h-b,w:O.w,h:b}:null};
+    var H=B.half?Math.round(W*halfDims().h/halfDims().w):Math.round(W*F.naturalHeight/F.naturalWidth),o=slotOf(F);
+    var O={x:Math.round(o.x*W),y:Math.round(o.y*H),w:Math.round(o.w*W),h:Math.round(o.h*H)},b=sigBand(O.w,O.h),bl=Math.max(1,Math.round(10*W/(B.half?halfDims().w:F.naturalWidth)));
+    return {W:W,H:H,F:F,pic:{x:O.x-bl,y:O.y-bl,w:O.w+2*bl,h:O.h-b+bl+(b?3:bl)},sig:b?{x:O.x,y:O.y+O.h-b,w:O.w,h:b}:null};
   }
   if(B.half){var HD=halfDims(),Hh=Math.round(W*HD.h/HD.w);return {W:W,H:Hh,F:null,pic:{x:0,y:0,w:W,h:Hh},sig:null}}
   var H0=Math.round(W*img.naturalHeight/img.naturalWidth),b0=sigBand(W,H0);
@@ -1130,7 +1131,7 @@ function composeFinal(img,maxW){
    ====================================================== */
 var PB={stream:null,shots:[],facing:'user',run:0,si:0,stripUrl:'',sheetUrl:'',dev:(function(){try{return localStorage.getItem('pbdev')||''}catch(e){return ''}})()};
 function pbSlot(i){return B.ev.pb.slots[Math.min(i,2)]}
-function pbAspect(i){var s=pbSlot(i);return (s.w*600)/(s.h*1800)}
+function pbAspect(i){var s=pbSlot(i);return (s.w*620)/(s.h*1844)}
 /* tamaño exacto del visor: misma proporcion que el cuadradito de la foto, sin recortes extra */
 function pbStageCss(i){var a=pbAspect(i);return 'aspect-ratio:'+a+';max-height:none;width:min(74vw,calc(70vh*'+a+'))'}
 /* camara elegida en el editor del evento (o la ultima elegida en este equipo) */
@@ -1321,12 +1322,12 @@ function pbSlideTimer(){
   setTimeout(function(){if(tok!==PB.run||B.step!=='pbshow')return;PB.si++;if(PB.si>=3)pbFinish();else renderPB()},ms);
 }
 function pbCompose(){
-  var sl=B.ev.pb.slots,strip=mk(600,1800),x=strip.getContext('2d');
-  x.fillStyle='#fff';x.fillRect(0,0,600,1800);
-  for(var i=0;i<3;i++)drawCoverClip(x,PB.shots[i],sl[i].x*600-3,sl[i].y*1800-3,sl[i].w*600+6,sl[i].h*1800+6);
-  if(B.tiraImg)x.drawImage(B.tiraImg,0,0,600,1800);
-  var sheet=mk(1200,1800),y=sheet.getContext('2d');
-  y.fillStyle='#fff';y.fillRect(0,0,1200,1800);y.drawImage(strip,0,0);y.drawImage(strip,600,0);
+  var sl=B.ev.pb.slots,strip=mk(620,1844),x=strip.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,620,1844);
+  for(var i=0;i<3;i++)drawCoverClip(x,PB.shots[i],sl[i].x*620-3,sl[i].y*1844-3,sl[i].w*620+6,sl[i].h*1844+6);
+  if(B.tiraImg)x.drawImage(B.tiraImg,0,0,620,1844);
+  var sheet=mk(1240,1844),y=sheet.getContext('2d');
+  y.fillStyle='#fff';y.fillRect(0,0,1240,1844);y.drawImage(strip,0,0);y.drawImage(strip,620,0);
   return {strip:strip.toDataURL('image/jpeg',0.93),sheet:sheet.toDataURL('image/jpeg',0.95)};
 }
 function pbPrint(n){printUrl(PB.sheetUrl,n)}
@@ -1334,9 +1335,9 @@ function pbPrint(n){printUrl(PB.sheetUrl,n)}
 var PRN={busy:false,q:[]};
 /* formato 1200x900: hoja 10x15 (1200x1800) con la foto dos veces para cortar por la mitad (la vertical se gira) */
 function halfSheet(url,twin){return loadImg(url).then(function(im){
-  var h=im.naturalWidth>=im.naturalHeight,c=mk(1200,1800),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1200,1800);
-  if(h){x.drawImage(im,0,0,1200,900);if(twin)x.drawImage(im,0,900,1200,900)}
-  else{x.translate(1200,0);x.rotate(Math.PI/2);x.drawImage(im,0,0,900,1200);if(twin)x.drawImage(im,900,0,900,1200)}
+  var h=im.naturalWidth>=im.naturalHeight,c=mk(1240,1844),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1240,1844);
+  if(h){x.drawImage(im,0,0,1240,922);if(twin)x.drawImage(im,0,922,1240,922)}
+  else{x.translate(1240,0);x.rotate(Math.PI/2);x.drawImage(im,0,0,922,1240);if(twin)x.drawImage(im,922,0,922,1240)}
   return c.toDataURL('image/jpeg',0.95)})}
 function printFinal(url,n){
   if(!(B.ev&&B.half)){printUrl(url,n);return}
@@ -1365,13 +1366,13 @@ function beep(f,d,v){try{var A=window.AudioContext||window.webkitAudioContext;if
 function beepTick(){beep(880,0.16)}
 function beepShot(){beep(1320,0.14,0.45);setTimeout(function(){beep(1760,0.28,0.45)},130)}
 document.addEventListener('pointerdown',function(){try{if(BEEP.c&&BEEP.c.state==='suspended')BEEP.c.resume();else if(!BEEP.c)beep(20,0.01,0.0001)}catch(e){}},true);
-function prnAdj(){try{var c=JSON.parse(localStorage.getItem('omg_prn')||'null');if(!c)return {x:12,y:0,e:14};return {x:+c.x||0,y:+c.y||0,e:(c.e===undefined||c.e===null||c.e==='')?14:Math.max(0,+c.e||0)}}catch(e){return {x:12,y:0,e:14}}}
+function prnAdj(){try{var c=JSON.parse(localStorage.getItem('omg_prn')||'null');if(!c)return {x:0,y:0,e:0};return {x:+c.x||0,y:+c.y||0,e:(c.e===undefined||c.e===null||c.e==='')?0:Math.max(0,+c.e||0)}}catch(e){return {x:0,y:0,e:0}}}
 function prnTest(){
-  var c=mk(1200,1800),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1200,1800);
-  g.fillStyle='#d9d9d9';g.fillRect(0,0,1200,1800);g.fillStyle='#000';g.fillRect(0,0,1200,3);g.fillRect(0,1797,1200,3);g.fillRect(0,0,3,1800);g.fillRect(1197,0,3,1800);
+  var c=mk(1240,1844),g=c.getContext('2d');g.fillStyle='#d9d9d9';g.fillRect(0,0,1240,1844);
+  g.fillStyle='#000';g.fillRect(0,0,1240,3);g.fillRect(0,1841,1240,3);g.fillRect(0,0,3,1844);g.fillRect(1237,0,3,1844);
   g.strokeStyle='#000';g.lineWidth=4;g.font='bold 34px sans-serif';g.fillStyle='#000';g.textAlign='center';
-  [0,600].forEach(function(ox,i){g.strokeRect(ox+30,30,540,1740);g.beginPath();g.moveTo(ox+300,30);g.lineTo(ox+300,1770);g.moveTo(ox+30,900);g.lineTo(ox+570,900);g.stroke();g.fillText('TIRA '+(i+1),ox+300,880)});
-  g.fillText('Prueba de centrado',600,60);
+  [0,620].forEach(function(ox,i){g.strokeRect(ox+30,30,560,1784);g.beginPath();g.moveTo(ox+310,30);g.lineTo(ox+310,1814);g.moveTo(ox+30,922);g.lineTo(ox+590,922);g.stroke();g.fillText('TIRA '+(i+1),ox+310,900)});
+  g.fillText('Prueba de centrado',620,60);
   printUrl(c.toDataURL('image/jpeg',0.95),1);
 }
 function printNow(url,n,done){
@@ -1380,7 +1381,7 @@ function printNow(url,n,done){
     var u=URL.createObjectURL(b),f=document.createElement('iframe');
     f.style.cssText='position:fixed;left:-10000px;top:0;width:4in;height:6in;border:0';
     var ad=prnAdj(),tr='translate('+(ad.x/300)+'in,'+(ad.y/300)+'in)',eg=ad.e/300,imgs='';for(var i=0;i<n;i++)imgs+='<div class="pg"><img src="'+u+'"></div>';
-    f.srcdoc='<!doctype html><html><head><style>@page{size:4in 6in;margin:0}html,body{margin:0;padding:0}.pg{width:4in;height:6in;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc(4in + '+(2*eg)+'in);height:calc(6in + '+(2*eg)+'in);max-width:none;object-fit:contain;transform:'+tr+'}</style></head><body>'+imgs+'</body></html>';
+    f.srcdoc='<!doctype html><html><head><style>@page{size:4in 6in;margin:0}html,body{margin:0;padding:0}.pg{width:4in;height:6in;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc(4in + '+(2*eg)+'in);height:calc(6in + '+(2*eg)+'in);max-width:none;object-fit:fill;transform:'+tr+'}</style></head><body>'+imgs+'</body></html>';
     f.onload=function(){
       var im=f.contentDocument.images,left=im.length;
       function go(){
@@ -1627,19 +1628,19 @@ function pbDefSlots(){return [{x:.08,y:.03,w:.84,h:.28},{x:.08,y:.35,w:.84,h:.28
 function frPaneHtml(e,k){
   var h=k==='h',sf=h?'h':'',has=h?e.hasFrameH:e.hasFrame;
   return '<h3 style="margin-top:'+(h?'22':'4')+'px">'+(h?'🖼 Marco horizontal (opcional)':'🖼 Marco vertical')+'</h3>'+
-    '<label class="f">'+(h?'Marco horizontal (PNG, por ejemplo 1200 × 900). Se usa en las fotos horizontales':'Marco vertical (PNG, por ejemplo 900 × 1200 o 600 × 1800). Se usa en los dibujos y en las fotos verticales')+'</label>'+
+    '<label class="f">'+(h?'Marco horizontal (PNG, por ejemplo 1240 × 922). Se usa en las fotos horizontales':'Marco vertical (PNG, por ejemplo 922 × 1240). Se usa en los dibujos y en las fotos verticales')+'</label>'+
     '<input type="file" id="f_frame'+sf+'" accept="image/png">'+
-    '<div class="row" style="margin:10px 0"><button class="btn sm ghost" type="button" id="f_hfind'+sf+'">✨ Detectar hueco</button><button class="btn sm ghost" type="button" id="f_hcut'+sf+'">🕳 Hacer transparente el hueco</button><button class="btn sm ghost" type="button" id="f_hundo'+sf+'" style="display:none">↩ Deshacer transparencia</button><button class="btn sm ghost" type="button" id="f_pvm'+sf+'">👁 Ver solo la transparencia</button>'+(has?'<button class="btn sm ghost" type="button" id="f_rmframe'+sf+'">Quitar marco</button>':'')+'</div>'+
-    '<p class="muted">El recuadro rosa marca el hueco donde va la foto. Si te olvidaste de dejarlo transparente, tocá “Hacer transparente el hueco”: reconoce solo la zona de color liso y la agujerea, como una varita mágica (el corte queda 1 px más grande para que no haya bordes). Si el marco ya tiene el hueco transparente, no toca nada. La foto de ejemplo muestra cómo queda adentro del marco.</p>'+
-    '<div class="chk-bg" id="f_pvbox'+sf+'" style="position:relative;width:min(100%,'+(h?'420':'300')+'px);aspect-ratio:'+(h?'4/3':'3/4')+';margin:0 auto;border-radius:6px;overflow:hidden"><canvas id="f_pvc'+sf+'" style="position:absolute;left:0;top:0;width:100%;height:100%"></canvas><div class="pbbox" id="f_pvh'+sf+'" style="display:none;pointer-events:none;cursor:default"><b>📷</b></div><img class="frsrc" id="f_prev'+sf+'" style="display:'+(has?'block':'none')+'" alt=""></div>'+
+    '<div class="row" style="margin:10px 0"><button class="btn sm ghost" type="button" id="f_hfind'+sf+'">✨ Detectar hueco</button><button class="btn sm ghost" type="button" id="f_hcut'+sf+'">🕳 Hacer transparente el hueco</button><button class="btn sm ghost" type="button" id="f_hundo'+sf+'" style="display:none">↩ Deshacer transparencia</button><button class="btn sm ghost" type="button" id="f_pvm'+sf+'">👁 Ver solo la transparencia</button><button class="btn sm ghost" type="button" id="f_pvr'+sf+'" style="display:none">↺ Hueco automático</button>'+(has?'<button class="btn sm ghost" type="button" id="f_rmframe'+sf+'">Quitar marco</button>':'')+'</div>'+
+    '<p class="muted">El recuadro rosa marca el hueco donde va la foto: arrastralo para moverlo y tirá de la esquina para cambiarle el tamaño. La foto se agranda 10 px por cada lado para que el marco la tape bien y no se vea el fondo. Si te olvidaste de dejarlo transparente, tocá “Hacer transparente el hueco”: reconoce solo la zona de color liso y la agujerea, como una varita mágica (el corte queda 1 px más grande para que no haya bordes). Si el marco ya tiene el hueco transparente, no toca nada. La foto de ejemplo muestra cómo queda adentro del marco.</p>'+
+    '<div class="chk-bg" id="f_pvbox'+sf+'" style="position:relative;width:min(100%,'+(h?'420':'300')+'px);aspect-ratio:'+(h?'4/3':'3/4')+';margin:0 auto;border-radius:6px;overflow:hidden"><canvas id="f_pvc'+sf+'" style="position:absolute;left:0;top:0;width:100%;height:100%"></canvas><div class="pbbox" id="f_pvh'+sf+'" style="display:none"><b>📷</b><span class="pbh"></span></div><img class="frsrc" id="f_prev'+sf+'" style="display:'+(has?'block':'none')+'" alt=""></div>'+
     '<div class="row" style="margin-top:8px;justify-content:center"><label class="btn sm ghost" style="cursor:pointer">📷 Probar con mi foto<input type="file" id="f_pvf'+sf+'" accept="image/*" class="hide-file"></label></div><p class="muted" id="f_pvn'+sf+'" style="font-size:13px;margin:6px 0 0;text-align:center"></p>';
 }
 function layoutVal(){var v=$('#f_layout').value;return v==='half'?'frame':v}
 function pbPaneHtml(e){
   var sec=function(id,v){var o='';for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+' s</option>';return '<select id="'+id+'">'+o+'</select>'};
   return '<h3 style="margin-top:4px">📸 Modo Photobooth (3 fotos en tira)</h3>'+
-    '<p class="muted">Se usa con el formato “Tira de 3 fotos” (pestaña Datos). Saca 3 fotos con cuenta regresiva, las acomoda en una tira de 600 × 1800 y arma una hoja de 1200 × 1800 con 2 tiras para imprimir. La cámara en vivo anda desde la página externa de la cabina.</p>'+
-    '<label class="f">Diseño de la tira (PNG de 600 × 1800 con los espacios de las fotos transparentes)</label>'+
+    '<p class="muted">Se usa con el formato “Tira de 3 fotos” (pestaña Datos). Saca 3 fotos con cuenta regresiva, las acomoda en una tira de 620 × 1844 y arma una hoja de 1240 × 1844 (medida real de la DNP) con 2 tiras para imprimir. La cámara en vivo anda desde la página externa de la cabina.</p>'+
+    '<label class="f">Diseño de la tira (PNG de 620 × 1844 con los espacios de las fotos transparentes)</label>'+
     '<input type="file" id="f_tira" accept="image/png">'+
     '<div class="row" style="margin:10px 0"><button class="btn sm ghost" type="button" id="pb_auto">✨ Detectar huecos</button><button class="btn sm ghost" type="button" id="pb_reset">Restablecer posiciones</button><button class="btn sm ghost" type="button" id="pb_holes">🕳 Hacer transparentes los huecos</button><button class="btn sm ghost" type="button" id="pb_holesundo" style="display:none">↩ Deshacer transparencia</button>'+((e.hasTira)?'<button class="btn sm ghost" type="button" id="pb_rm">Quitar diseño</button>':'')+'</div>'+
     '<p class="muted">Arrastrá cada recuadro para moverlo y la esquina para cambiarle el tamaño. 1, 2 y 3 son el orden de las fotos, de arriba hacia abajo. Si te olvidaste de dejar los espacios transparentes, tocá “Hacer transparentes los huecos”: reconoce solo los 3 huecos de color liso y los agujerea, como una varita mágica. Si no los encuentra, poné cada recuadro sobre su hueco y tocalo de nuevo.</p>'+
@@ -1653,9 +1654,9 @@ function printPaneHtml(e){
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
     '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>'+
-    '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1200 × 1800): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Viene en 12 de fábrica (1 mm) (corrige el corrimiento de la DNP DS-RX1); si el equipo no lo necesita, poné 0.</p>'+
+    '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1240 × 1844): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Viene en 12 de fábrica (1 mm) (corrige el corrimiento de la DNP DS-RX1); si el equipo no lo necesita, poné 0.</p>'+
     '<div class="grid g2"><div><label class="f">Horizontal (px)</label><input type="number" id="f_prnx" step="2" value="'+prnAdj().x+'"></div><div><label class="f">Vertical (px)</label><input type="number" id="f_prny" step="2" value="'+prnAdj().y+'"></div></div>'+
-    '<div class="grid g2"><div><label class="f">Agrandar la hoja (px por lado)</label><input type="number" id="f_prne" step="2" min="0" max="60" value="'+prnAdj().e+'"></div><div></div></div><p class="muted">La DNP imprime un poquito más que 10 × 15 y recorta el sobrante. Si ves una rayita blanca en los bordes, subí este número de a 2 (la imagen se agranda por todos los lados). Si se corta demasiado del diseño, bajalo. Viene en 14 de fábrica.</p>'+
+    '<div class="grid g2"><div><label class="f">Agrandar la hoja extra (px por lado, normalmente 0)</label><input type="number" id="f_prne" step="2" min="0" max="60" value="'+prnAdj().e+'"></div><div></div></div><p class="muted">La DNP imprime un poquito más que 10 × 15 y recorta el sobrante. Si ves una rayita blanca en los bordes, subí este número de a 2 (la imagen se agranda por todos los lados). Si se corta demasiado del diseño, bajalo. Viene en 0 porque los diseños ya están en la medida real de la DNP (1240 × 1844).</p>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_prntest" type="button">🖨 Imprimir hoja de prueba</button>'+
     '<a class="btn sm ghost" id="f_prnwin" href="ms-settings:printers" style="text-decoration:none">⚙️ Abrir impresoras de Windows</a></div>'+
     '<p class="muted">El botón de impresoras abre “Impresoras y escáneres” de Windows (solo funciona en Windows; Chrome puede pedirte permiso para abrirlo). Ahí elegís la DS-RX1, la dejás como predeterminada y entrás a “Preferencias de impresión” para cambiar papel, calidad o brillo. Una página web no puede abrir las preferencias de una impresora en particular.</p></div>';
@@ -1679,7 +1680,7 @@ function pbDetect(im){
   comps.sort(function(a,b){return b.n-a.n});
   var top=comps.slice(0,3);if(top.length<3)return null;
   top.sort(function(a,b){return a.y0-b.y0});
-  var mx=7/600,my=7/1800;
+  var mx=7/620,my=7/1844;
   return top.map(function(q){var x0=Math.max(0,q.x0/w-mx),y0=Math.max(0,q.y0/h-my),x1=Math.min(1,(q.x1+1)/w+mx),y1=Math.min(1,(q.y1+1)/h+my);return {x:x0,y:y0,w:x1-x0,h:y1-y0}});
 }
 /* "varita magica": busca sola 3 zonas lisas y rectangulares que no toquen el borde (los huecos de las fotos) */
@@ -1779,7 +1780,7 @@ function pbEdInit(){
     bx.addEventListener('pointermove',mv);bx.addEventListener('pointerup',up);bx.addEventListener('pointercancel',up);
   });
   var ft=$('#f_tira');ft.onchange=function(){if(!ft.files[0])return;
-    downscale(ft.files[0],1800,'image/png').then(function(d){A.tiraData=d;show(d);return loadImg(d)}).then(function(im){var r=pbDetect(im);if(r){PBE.slots=r;updAll();toast('Detecté los 3 huecos ✔︎ Podés ajustarlos')}else{var wf=pbWandFind(im);if(wf){PBE.slots=wf;updAll();toast('Reconocí los 3 huecos ✔︎ Tocá “Hacer transparentes los huecos” para agujerearlos')}else toast('No pude reconocer los huecos: acomodá los recuadros sobre las fotos y tocá “Hacer transparentes los huecos”')}}).catch(function(e3){toast(e3.message)})};
+    downscale(ft.files[0],1844,'image/png').then(function(d){A.tiraData=d;show(d);return loadImg(d)}).then(function(im){var r=pbDetect(im);if(r){PBE.slots=r;updAll();toast('Detecté los 3 huecos ✔︎ Podés ajustarlos')}else{var wf=pbWandFind(im);if(wf){PBE.slots=wf;updAll();toast('Reconocí los 3 huecos ✔︎ Tocá “Hacer transparentes los huecos” para agujerearlos')}else toast('No pude reconocer los huecos: acomodá los recuadros sobre las fotos y tocá “Hacer transparentes los huecos”')}}).catch(function(e3){toast(e3.message)})};
   $('#pb_auto').onclick=function(){if(!PBE.img){toast('Primero subí el diseño de la tira');return}var r=pbDetectAny(PBE.img);if(r){PBE.slots=r;updAll();toast('Huecos detectados ✔︎')}else toast('No pude reconocer los huecos: acomodá los recuadros y tocá “Hacer transparentes los huecos”')};
   $('#pb_reset').onclick=function(){PBE.slots=pbDefSlots();updAll()};
   function pbHoles(){
@@ -1863,7 +1864,7 @@ function viewForm(){
     '<div class="camlay"><div class="camctl">'+camFxHtml()+'</div><div class="campv"><video id="f_camprev" playsinline muted autoplay style="display:none;width:100%;border-radius:12px"></video><div class="muted" id="f_camprevh" style="font-size:13px;text-align:center;margin-top:6px">Elegí una cámara para ver la imagen en vivo acá.</div></div></div>'+
     '</div>'+paneOpen('f','marcos')+
     '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única (vertical u horizontal, con marco)</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ Foto única 1200 × 900 (hoja 10×15 cortada a la mitad)</option></select>'+
-    '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Formato 1200 × 900: la foto final mide 1200 × 900 (horizontal) o 900 × 1200 (vertical). Marco vertical de 900 × 1200 y horizontal de 1200 × 900. Al imprimir sale una hoja 10×15 para cortar por la mitad (cada mitad 10 × 7,5 cm).</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
+    '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Formato 10×7,5: la foto final mide 1240 × 922 (horizontal) o 922 × 1240 (vertical); se imprime en una hoja de 1240 × 1844 con 2 copias para cortar por la mitad. Marco vertical de 900 × 1200 y horizontal de 1200 × 900. Al imprimir sale una hoja 10×15 para cortar por la mitad (cada mitad 10 × 7,5 cm).</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
     '<div id="mk_strip" style="margin-top:12px">'+pbPaneHtml(e)+'</div>'+
     '</div>'+paneOpen('f','ai')+
     '<h3 style="margin-top:4px">✨ Inteligencia artificial</h3><p class="muted">Apagada: la cabina saca fotos normales, sin efectos (tira de 3 fotos o foto única, según la pestaña Marcos). Prendida: el invitado elige un estilo y la IA transforma su foto. Cada foto usa crédito de OpenAI y suma unos segundos de espera. Las caras no se modifican.</p>'+
@@ -2016,7 +2017,7 @@ function bindForm(){
   var f=$('#f_frame');
   f.onchange=function(){
     if(!f.files[0])return;
-    downscale(f.files[0],1800,'image/png').then(function(d){A.frameData=d;var p=$('#f_prev');p.src=d;p.style.display='block';frAuto('v',d)}).catch(function(e){toast(e.message)});
+    downscale(f.files[0],1844,'image/png').then(function(d){A.frameData=d;A.fs=A.fs||{};A.fs.v=null;var p=$('#f_prev');p.src=d;p.style.display='block';frAuto('v',d)}).catch(function(e){toast(e.message)});
   };
   sigPrevInit();
   $('#f_layout').onchange=applyMode;$('#f_aion').addEventListener('change',applyMode);$('#f_stypers').addEventListener('change',applyMode);applyMode();
@@ -2047,8 +2048,8 @@ function bindForm(){
       toast('Reconocí el hueco ✔︎ ('+Math.round(r[0].w*c.width)+' × '+Math.round(r[0].h*c.height)+' px). Tocá “Hacer transparente el hueco”')})};
     bc.onclick=function(){frImg(k).then(function(o){
       if(!o){toast('Primero subí el marco '+nm);return}
-      var r=pbWandFind(o.im,1);if(!r){toast('No pude reconocer el hueco: tiene que ser una zona lisa de un solo color que no toque el borde');return}
-      if(r.tr){toast('Este marco ya tiene el hueco transparente ✔︎');return}
+      var man=A.fs&&A.fs[k],r=man?[man]:pbWandFind(o.im,1);if(!r){toast('No pude reconocer el hueco: tiene que ser una zona lisa de un solo color que no toque el borde');return}
+      if(!man&&r.tr){toast('Este marco ya tiene el hueco transparente ✔︎');return}
       var res=pbCutHoles(o.im,r,true);FRU[k]={src:o.src,data:(k==='h'?A.frameHData:A.frameData)};
       frSet(k,res.data);bu.style.display='';
       toast(res.fell?'Listo, pero el hueco no era de un solo color: revisá el resultado':'Hueco transparente ✔︎ (el corte es 1 px más grande). Si no te gusta, tocá “Deshacer transparencia”')})};
@@ -2070,14 +2071,34 @@ function bindForm(){
       var t=mk(Math.max(1,Math.round(W/4)),Math.max(1,Math.round(H/4))),tx=t.getContext('2d');tx.drawImage(F,0,0,t.width,t.height);
       var dd=tx.getImageData(0,0,t.width,t.height).data,n=0,i;for(i=3;i<dd.length;i+=4)if(dd[i]<30)n++;
       var has=n>t.width*t.height*0.04,photo=FRP.mode[k]==='foto',o=null;
-      if(has)o=frameOpening(F);else{var wr=pbWandFind(F,1);if(wr)o=wr[0]}
-      if(has&&photo)drawCoverClip(x,FRP.pic[k]||frSample(),o.x*W-3,o.y*H-3,o.w*W+6,o.h*H+6);
+      if(A.fs&&A.fs[k])o=A.fs[k];else if(has)o=frameOpening(F);else{var wr=pbWandFind(F,1);if(wr)o=wr[0]}
+      if((has||(A.fs&&A.fs[k]))&&photo&&o)drawCoverClip(x,FRP.pic[k]||frSample(),o.x*W-10,o.y*H-10,o.w*W+20,o.h*H+20);
       x.drawImage(F,0,0);
       if(o){hb.style.display='';hb.style.left=o.x*100+'%';hb.style.top=o.y*100+'%';hb.style.width=o.w*100+'%';hb.style.height=o.h*100+'%'}else hb.style.display='none';
       if(note)note.textContent=has?(photo?'Así queda la foto adentro del marco (foto de ejemplo). Lo cuadriculado es transparente.':'Lo cuadriculado es la parte transparente: ahí se va a ver la foto.'):(o?'Reconocí el hueco (recuadro rosa), pero todavía no es transparente: tocá “Hacer transparente el hueco”.':'No pude reconocer el hueco: tiene que ser una zona lisa de un solo color que no toque el borde, o ya transparente.');
     }).catch(function(){})}
+  A.fs={v:(A.editing&&A.editing.frameSlotV)||null,h:(A.editing&&A.editing.frameSlotH)||null};
   ['v','h'].forEach(function(k){
     var sf=k==='h'?'h':'',img=$(frSel(k)),bm=$('#f_pvm'+sf),pf=$('#f_pvf'+sf);if(!img)return;
+    var hb=$('#f_pvh'+sf),bx=$('#f_pvbox'+sf),br=$('#f_pvr'+sf),raf=0;
+    function refresh(){br.style.display=A.fs[k]?'':'none'}
+    refresh();
+    hb.addEventListener('pointerdown',function(ev){
+      var t=ev.target,isH=t.classList.contains('pbh'),r=bx.getBoundingClientRect(),cur=hb.style,
+        s=A.fs[k]||{x:parseFloat(cur.left)/100||0,y:parseFloat(cur.top)/100||0,w:parseFloat(cur.width)/100||.5,h:parseFloat(cur.height)/100||.5},
+        o={x:s.x,y:s.y,w:s.w,h:s.h},sx=ev.clientX,sy=ev.clientY;s={x:o.x,y:o.y,w:o.w,h:o.h};
+      try{hb.setPointerCapture(ev.pointerId)}catch(e2){}
+      ev.preventDefault();
+      function mv(m){var dx=(m.clientX-sx)/r.width,dy=(m.clientY-sy)/r.height;
+        if(isH){s.w=Math.max(.1,Math.min(1-o.x,o.w+dx));s.h=Math.max(.05,Math.min(1-o.y,o.h+dy))}
+        else{s.x=Math.max(0,Math.min(1-o.w,o.x+dx));s.y=Math.max(0,Math.min(1-o.h,o.y+dy))}
+        A.fs[k]={x:s.x,y:s.y,w:s.w,h:s.h};refresh();
+        hb.style.left=s.x*100+'%';hb.style.top=s.y*100+'%';hb.style.width=s.w*100+'%';hb.style.height=s.h*100+'%';
+        if(!raf)raf=requestAnimationFrame(function(){raf=0;frPv(k)})}
+      function up(){hb.removeEventListener('pointermove',mv);hb.removeEventListener('pointerup',up);hb.removeEventListener('pointercancel',up);frPv(k)}
+      hb.addEventListener('pointermove',mv);hb.addEventListener('pointerup',up);hb.addEventListener('pointercancel',up);
+    });
+    br.onclick=function(){A.fs[k]=null;refresh();frPv(k);toast('Volvió al hueco automático')};
     try{new MutationObserver(function(){frPv(k)}).observe(img,{attributes:true,attributeFilter:['src','style']})}catch(e){}
     bm.onclick=function(){FRP.mode[k]=FRP.mode[k]==='foto'?'transp':'foto';bm.textContent=FRP.mode[k]==='foto'?'👁 Ver solo la transparencia':'🖼 Ver con foto';frPv(k)};
     pf.onchange=function(){if(!pf.files[0])return;downscale(pf.files[0],1200,'image/jpeg',.9).then(loadImg).then(function(im){FRP.pic[k]=im;FRP.mode[k]='foto';bm.textContent='👁 Ver solo la transparencia';frPv(k)}).catch(function(e){toast(e.message)})};
@@ -2085,10 +2106,10 @@ function bindForm(){
   });
   pbEdInit();
   var fh=$('#f_frameh');
-  fh.onchange=function(){if(!fh.files[0])return;downscale(fh.files[0],1800,'image/png').then(function(d){A.frameHData=d;frAuto('h',d);var p=$('#f_prevh');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)})};
+  fh.onchange=function(){if(!fh.files[0])return;downscale(fh.files[0],1844,'image/png').then(function(d){A.frameHData=d;A.fs=A.fs||{};A.fs.h=null;frAuto('h',d);var p=$('#f_prevh');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)})};
   var rmh=$('#f_rmframeh');if(rmh)rmh.onclick=function(){A.frameHData=null;$('#f_prevh').style.display='none';toast('El marco horizontal se quita al guardar')};
   var rm=$('#f_rmframe');if(rm)rm.onclick=function(){A.frameData=null;var p=$('#f_prev');p.style.display='none';toast('El marco se quita al guardar')};
-  var prx=$('#f_prnx'),pry=$('#f_prny'),pre=$('#f_prne');if(prx&&pry){var sv=function(){try{localStorage.setItem('omg_prn',JSON.stringify({x:+prx.value||0,y:+pry.value||0,e:pre?Math.max(0,+pre.value||0):14}))}catch(e){}};prx.oninput=sv;pry.oninput=sv;if(pre)pre.oninput=sv;$('#f_prntest').onclick=function(){prnTest()}}
+  var prx=$('#f_prnx'),pry=$('#f_prny'),pre=$('#f_prne');if(prx&&pry){var sv=function(){try{localStorage.setItem('omg_prn',JSON.stringify({x:+prx.value||0,y:+pry.value||0,e:pre?Math.max(0,+pre.value||0):0}))}catch(e){}};prx.oninput=sv;pry.oninput=sv;if(pre)pre.oninput=sv;$('#f_prntest').onclick=function(){prnTest()}}
   var pon=$('#f_printon');if(pon)pon.addEventListener('change',function(){var o=$('#f_printopts');if(o)o.style.display=pon.checked?'':'none'});
   if(A.editing&&A.editing.id){
     ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','printon:printOn'].forEach(function(s){
@@ -2142,7 +2163,7 @@ function bindForm(){
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     if($('#f_aion').checked&&!styles.length){$('#f_err').innerHTML='<div class="err">Con la IA activada elegí al menos un estilo (pestaña IA)</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:galRead(),camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:galRead(),camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
     b.disabled=true;b.textContent='Guardando…';var keepTab=TABST.f;
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
