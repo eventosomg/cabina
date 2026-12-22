@@ -1670,7 +1670,7 @@ function pbWandFind(im,cnt){
     }
     var bw=cp.x1-cp.x0+1,bh=cp.y1-cp.y0+1;
     if(cp.x0<=0||cp.y0<=0||cp.x1>=w-1||cp.y1>=h-1)continue;
-    if(one){if(cp.n<N*0.03||bw<w*0.2||bh<h*0.1||cp.n/(bw*bh)<0.7)continue}
+    if(one){if(cp.n<N*0.03||bw<w*0.2||bh<h*0.1||cp.n/(bw*bh)<0.5)continue}
     else if(cp.n<N*0.015||bw<w*0.2||bh<h*0.04||cp.n/(bw*bh)<0.8)continue;
     cands.push({n:cp.n,x0:cp.x0,y0:cp.y0,x1:cp.x1,y1:cp.y1,tr:tr});
   }
@@ -1700,6 +1700,9 @@ function pbCutHoles(im,slots,auto){
           if(py>Y0&&!seen[k-W]&&ok(k-W)){seen[k-W]=1;st.push(k-W)}
           if(py<Y1&&!seen[k+W]&&ok(k+W)){seen[k+W]=1;st.push(k+W)}}
       }
+      /* tambien se elimina ese color en todo el recuadro, aunque no este conectado (huecos de objetos que pisan la foto) */
+      if(a0>=30){for(var yy2=Y0;yy2<=Y1;yy2++)for(var xx2=X0;xx2<=X1;xx2++){var q2=(yy2*W+xx2)*4;if(d[q2+3]===0)continue;
+        if(Math.abs(d[q2]-r0)<=TOL&&Math.abs(d[q2+1]-g0)<=TOL&&Math.abs(d[q2+2]-b0)<=TOL){d[q2+3]=0;cnt++}}}
       if(cnt<area*.5){fell++;var mx=Math.round((s.w*W)*.03),my=Math.round((s.h*H)*.03);
         for(var yy=Y0+my;yy<=Y1-my;yy++)for(var xx=X0+mx;xx<=X1-mx;xx++)d[(yy*W+xx)*4+3]=0}
     });
