@@ -1575,7 +1575,7 @@ function openLightbox(evId,list,start,noDl,noSheet){
     d.innerHTML='<div class="muted" style="flex:none;text-align:center">'+(idx+1)+' / '+list.length+(p.name?' · '+esc(p.name):'')+'</div>'+
       '<div class="pic"><img data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,1600)+'" alt="">'+(list.length>1?'<button class="nv l" id="lprev" aria-label="Anterior">‹</button><button class="nv r" id="lnext" aria-label="Siguiente">›</button>':'')+'</div>'+
       '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar</a>')+
-      (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Video</a>':''))+
+      (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?(saveBtnHtml(p.videoId,'Video a Fotos','ghost')||'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Video</a>'):''))+
       '<button class="btn ghost" id="lbx">← Volver a la galería</button></div>';
     d.querySelector('#lbx').onclick=close;
     var pv=d.querySelector('#lprev'),nx=d.querySelector('#lnext');if(pv)pv.onclick=function(){go(-1)};if(nx)nx.onclick=function(){go(1)};
@@ -2330,8 +2330,9 @@ function aiPhotoBind(){
         return apiR(3,'savePhoto',id,pl);
       }).then(function(s){
         msg.textContent=wantVideo&&!x.video?'Listo, pero este navegador no pudo grabar el video.':'¡Listo! Ya está en la galería del evento.';
-        $('#ap_save').innerHTML='<div class="row" style="justify-content:center;margin:12px 0"><a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar foto</a>'+(s.videoId?'<a class="btn ghost" href="'+dlUrl(s.videoId)+'" target="_top">🎬 Descargar video</a>':'')+'</div>'+
+        $('#ap_save').innerHTML='<div class="row" style="justify-content:center;margin:12px 0">'+(saveBtnHtml(s.imageId,'Guardar en Fotos')||'<a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar foto</a>')+(s.videoId?(saveBtnHtml(s.videoId,'Guardar video en Fotos','ghost')||'<a class="btn ghost" href="'+dlUrl(s.videoId)+'" target="_top">🎬 Descargar video</a>'):'')+'</div>'+
           (s.url?'<div class="qr">'+qrSvg(s.url)+'</div><p class="muted">Escaneá para llevarla al celular</p>':'');
+        hookSave($('#ap_save'),id);
       });
     }).catch(function(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>'}).then(function(){go.disabled=false});
   };
