@@ -77,6 +77,11 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 @media(prefers-reduced-motion:reduce){.pgal img.fx{opacity:1;transform:none;transition:none}.lbx,.lbx .pic img{animation:none}}
 .pane{display:none}
 .pane.on{display:block}
+input.pinfield{width:100%;text-align:center;font-size:30px;letter-spacing:10px;caret-color:transparent}
+.pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.pinpad button{height:clamp(50px,8.5vh,68px);border:1px solid rgba(255,255,255,.18);border-radius:18px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:26px;font-weight:700;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.pinpad button:active{background:linear-gradient(135deg,#ff3d9a,#8b5cf6);transform:scale(.96)}
+.pinpad button.aux{background:transparent;font-size:22px}
 .acc{border:1px solid rgba(255,255,255,.14);border-radius:16px;margin-top:10px;background:rgba(255,255,255,.04)}
 .acch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:14px 16px;cursor:pointer}
 .acch b{display:block;font-size:16px}.acch small{display:block;opacity:.65;font-size:13px;margin-top:2px;word-break:break-word}
@@ -999,6 +1004,17 @@ function ensureDevice(next){
   if(navigator.onLine===false){next();return}
   api('checkDevice',getDk()).then(function(ok){if(ok){next();return}setDk('');deviceGate(next)}).catch(function(){next()});
 }
+/* teclado numérico propio: el campo es de solo lectura para que no salga el del celular */
+function pinPad(inp,go){
+  inp.readOnly=true;inp.setAttribute('inputmode','none');inp.classList.add('pinfield');inp.setAttribute('aria-label','PIN');
+  var pad=document.createElement('div');pad.className='pinpad';
+  pad.innerHTML=['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(function(k){return '<button type="button" data-k="'+k+'"'+(k==='C'||k==='⌫'?' class="aux" aria-label="'+(k==='C'?'Borrar todo':'Borrar')+'"':'')+'>'+k+'</button>'}).join('');
+  function press(k){inp.value=k==='C'?'':k==='⌫'?inp.value.slice(0,-1):(inp.value+k).slice(0,8);inp.dispatchEvent(new Event('input'))}
+  pad.addEventListener('pointerdown',function(e){e.preventDefault()});
+  pad.addEventListener('click',function(e){var b=e.target.closest('button');if(b)press(b.getAttribute('data-k'))});
+  inp.addEventListener('keydown',function(e){if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('⌫');else if(e.key==='Enter'&&go)go();else return;e.preventDefault()});
+  inp.parentNode.insertBefore(pad,inp.nextSibling);inp.focus();
+}
 function deviceGate(next){
   var bar=$('.kbar');if(bar)bar.style.display='none';
   $app.innerHTML='<div class="center" style="padding:20px"><form class="card" style="width:min(92vw,360px);text-align:center"><h3 style="margin-top:0">🔒 Habilitar este equipo</h3><p class="muted">Ingresá el PIN de OMG para usar la cabina en este equipo. Se pide una sola vez.</p>'+
@@ -1013,7 +1029,7 @@ function deviceGate(next){
       setDk(k);if(bar)bar.style.display='';$app.innerHTML='<div class="center"><div class="spinner"></div><p>Cargando…</p></div>';next();qFlush();
     }).catch(function(x){ok.disabled=false;inp.value='';err.textContent=x.message;inp.focus()});
   };
-  inp.focus();
+  pinPad(inp,function(){f.requestSubmit()});
 }
 function loadBooth(){
   api('getEvent',BOOT.ev).then(function(ev){
@@ -1196,9 +1212,9 @@ function leaveCabin(onStay){
 function askPin(onOk,onStay){
   if($('#pinbox'))return;
   var d=document.createElement('div'),tm;d.id='pinbox';
-  d.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(10,5,25,.93);display:flex;align-items:flex-start;justify-content:center;padding:16vh 20px 0';
-  d.innerHTML='<form class="card" style="width:min(92vw,340px);text-align:center"><h3 style="margin-top:0">PIN para salir</h3><input type="password" id="pin_in" inputmode="numeric" autocomplete="off" maxlength="8"><div id="pin_err" class="muted" style="min-height:22px;margin:6px 0"></div>'+
-    '<div class="row" style="justify-content:center"><button class="btn" type="submit" id="pin_ok">Salir</button><button class="btn ghost" type="button" id="pin_no">Seguir en la cabina</button></div></form>';
+  d.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(10,5,25,.93);display:flex;overflow:auto;padding:16px 20px';
+  d.innerHTML='<form class="card" style="width:min(92vw,340px);text-align:center;margin:auto"><h3 style="margin-top:0">PIN para salir</h3><input type="password" id="pin_in" inputmode="numeric" autocomplete="off" maxlength="8"><div id="pin_err" class="muted" style="min-height:22px;margin:6px 0"></div>'+
+    '<div class="row" style="flex-direction:column;align-items:stretch;gap:8px"><button class="btn" type="submit" id="pin_ok">Salir</button><button class="btn ghost" type="button" id="pin_no">Seguir en la cabina</button></div></form>';
   document.body.appendChild(d);
   var inp=d.querySelector('#pin_in'),err=d.querySelector('#pin_err'),ok=d.querySelector('#pin_ok'),closed=false;
   function close(){closed=true;clearTimeout(tm);d.remove()}
@@ -1210,7 +1226,7 @@ function askPin(onOk,onStay){
     clearTimeout(tm);ok.disabled=true;err.textContent='Verificando…';
     api('adminLogin',inp.value).then(function(t){if(closed)return;close();onOk(t)}).catch(function(x){if(closed)return;ok.disabled=false;inp.value='';err.textContent=x.message;inp.focus();arm()});
   };
-  arm();inp.focus();
+  arm();pinPad(inp,function(){d.querySelector('form').requestSubmit()});
 }
 function noCancel(){return B.mode==='kiosk'&&kDirect()}
 /* Cancelar: en la cabina vuelve al evento (con PIN); en el celular del invitado (o si hay dos modos para elegir) vuelve al inicio */
@@ -1774,16 +1790,16 @@ function bootAdmin(){
 }
 function renderLogin(msg){
   $app.innerHTML='<div class="center"><div class="brand" style="margin-bottom:20px">'+brandHtml(null)+'</div><h2>Panel de administración</h2>'+
-    '<div style="width:min(92vw,340px)"><input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" placeholder="PIN" style="text-align:center;font-size:28px;letter-spacing:8px">'+
+    '<div style="width:min(92vw,340px)"><input type="password" id="pin" placeholder="PIN">'+
     (msg?'<div class="err">'+esc(msg)+'</div>':'')+
     '<button class="btn" id="login" style="width:100%;margin-top:14px">Entrar</button></div></div>';
-  var pin=$('#pin');pin.focus();
+  var pin=$('#pin');
   function go(){
     var b=$('#login');b.disabled=true;
     api('adminLogin',pin.value).then(function(t){A.token=t;try{sessionStorage.setItem('omg_t',t)}catch(e){}
       authorizeHere(t);return Promise.all([api('listEvents',t),api('getSettings',t)])}).then(function(r){A.events=r[0];A.settings=r[1];renderAdmin();openBackEvent()}).catch(function(e){renderLogin(e.message)});
   }
-  $('#login').onclick=go;pin.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+  $('#login').onclick=go;pinPad(pin,go);
 }
 function fmtDate(iso){if(!iso)return 'Sin fecha';var d=new Date(iso);return d.toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
 function toLocalInput(iso){if(!iso)return '';var d=new Date(iso);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
