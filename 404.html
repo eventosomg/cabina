@@ -77,6 +77,18 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 @media(prefers-reduced-motion:reduce){.pgal img.fx{opacity:1;transform:none;transition:none}.lbx,.lbx .pic img{animation:none}}
 .pane{display:none}
 .pane.on{display:block}
+.acc{border:1px solid rgba(255,255,255,.14);border-radius:16px;margin-top:10px;background:rgba(255,255,255,.04)}
+.acch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:14px 16px;cursor:pointer}
+.acch b{display:block;font-size:16px}.acch small{display:block;opacity:.65;font-size:13px;margin-top:2px;word-break:break-word}
+.acch i{font-style:normal;font-size:22px;opacity:.6;transition:transform .15s}
+.acc.open>.acch i{transform:rotate(90deg)}
+.accb{display:none;padding:0 16px 16px}.acc.open>.accb{display:block}
+.savebar{position:sticky;bottom:0;z-index:20;margin-top:14px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:#1b1233;border-top:1px solid rgba(255,255,255,.14)}
+.savebar .row{flex-wrap:nowrap;gap:10px}.savebar .btn{min-height:50px;padding:0 18px}.savebar #f_save{flex:1}
+.sthumb{width:44px;height:44px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-left:8px}
+.evbtns{display:flex;gap:8px;margin-top:10px;align-items:flex-start}.evbtns>.btn{flex:1;padding:0 6px;font-size:14px;gap:5px;white-space:nowrap}.evbtns>a.btn{flex:1.4}
+details.more{margin-top:8px}details.more>summary{display:none}
+.moremenu{display:none;flex-direction:column;gap:6px;margin-top:8px}.moremenu.on{display:flex}.moremenu .btn{justify-content:flex-start}
 .tab{padding:10px 18px;border-radius:12px;background:rgba(255,255,255,.08);cursor:pointer;font-weight:700}
 .tab.on{background:linear-gradient(135deg,#ff3d9a,#7c5cff)}
 .muted{opacity:.65;font-size:14px}
@@ -1807,14 +1819,16 @@ function viewEvents(){
   var ET=[['live','🔴 Vivo ('+grp.live.length+')'],['fut','📅 Futuros ('+grp.fut.length+')'],['past','✅ Pasados ('+grp.past.length+')']];
   var card=function(e){
     return '<div class="card"><h3>'+esc(e.name)+'</h3><p class="muted">'+esc(fmtDate(e.date))+(e.place?' · '+esc(e.place):'')+'</p>'+
-      '<div class="row">'+
+      '<div class="evbtns">'+
       '<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>'+
-      '<button class="btn sm ghost" data-act="qr" data-id="'+e.id+'">🔗 QR galería</button>'+
-      '<button class="btn sm ghost" data-act="sum" data-id="'+e.id+'">📊 Resumen</button>'+
-      '<button class="btn sm ghost" data-act="gal" data-id="'+e.id+'">🖼️ Galería</button>'+
-      '<button class="btn sm ghost" data-act="dup" data-id="'+e.id+'">⧉ Duplicar</button>'+
       '<button class="btn sm ghost" data-act="edit" data-id="'+e.id+'">✏️ Editar</button>'+
-      '<button class="btn sm danger" data-act="del" data-id="'+e.id+'">🗑</button></div></div>';
+      '<button class="btn sm ghost" type="button" data-more="'+e.id+'" aria-label="Más opciones" aria-expanded="false" style="flex:0 0 52px;font-size:22px">⋯</button></div>'+
+      '<div class="moremenu" id="more_'+e.id+'">'+
+      '<button class="btn sm ghost" data-act="gal" data-id="'+e.id+'">🖼️ Ver fotos</button>'+
+      '<button class="btn sm ghost" data-act="qr" data-id="'+e.id+'">🔗 QR de la galería</button>'+
+      '<button class="btn sm ghost" data-act="sum" data-id="'+e.id+'">📊 Resumen</button>'+
+      '<button class="btn sm ghost" data-act="dup" data-id="'+e.id+'">⧉ Duplicar</button>'+
+      '<button class="btn sm danger" data-act="del" data-id="'+e.id+'">🗑 Eliminar</button></div></div>';
   };
   if(A.events.length){
     h+=subTabs('e',ET);
@@ -1827,10 +1841,37 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['cam','📷 Cámara'],['marcos','🖼️ Marcos'],['ai','✨ IA'],['ej','🖼️ Ejemplos'],['print','🖨 Impresión'],['envio','📧 Envío'],['gal','🖼 Galería']];
+var FORM_TABS=[['datos','📝 Evento'],['foto','📷 Foto'],['ai','✨ IA'],['entrega','📤 Entrega']];
+function accOpen(k,title,id){var o=!!(A.acc&&A.acc[k]);return '<div class="acc'+(o?' open':'')+'" data-acc="'+k+'"'+(id?' id="'+id+'"':'')+'><button type="button" class="acch" aria-expanded="'+o+'"><span><b>'+title+'</b><small></small></span><i>›</i></button><div class="accb">'}
+var ACC_END='</div></div>';
+function accSum(){
+  var v=function(id){var x=$('#'+id);return x?x.value.trim():''},on=function(id){var x=$('#'+id);return !!(x&&x.checked)},e=A.editing||{};
+  var set=function(k,t){var x=$('.acc[data-acc="'+k+'"] small');if(x)x.textContent=t};
+  var strip=$('#f_layout')&&layoutVal()==='strip';
+  set('marco',(strip?(A.tiraData||(A.tiraData!==null&&e.hasTira)):(A.frameData||A.frameHData||e.hasFrame||e.hasFrameH))?'Diseño cargado':'Sin diseño todavía');
+  set('tiempos',v('f_pbgap')+' s entre fotos · '+v('f_pbshow')+' s al final');
+  set('cam',(A.camSel&&A.camSel.id)?(A.camSel.label||'Cámara elegida'):'Automática (frontal)');
+  var st=$$('.f_sty').filter(function(x){return x.checked&&x.value!=='personalizado'}).map(function(x){return x.parentNode.textContent.trim()});
+  set('estilos',st.length?st.join(' · '):'Ninguno elegido');
+  set('custom',on('f_stypers')?'Activado':'Apagado');
+  set('firma',on('f_sigon')?([v('f_sig1'),v('f_sig2')].filter(Boolean).join(' · ')||'Prendida'):'Apagada');
+  set('aphoto','Subir una foto y aplicarle un estilo');
+  set('print',on('f_printon')?('Copias: '+(v('f_pbcopies')||1)+(on('f_pbauto')?' · automática':'')):'Sin impresión');
+  set('mail',on('f_email')?'Pide el email al invitado':'No pide email');
+  set('gal',on('g_on')?'Activada':'Apagada');
+  set('galdis',on('g_cc')?'Colores propios':'Colores de siempre');
+}
+function accBind(){
+  $$('.acch').forEach(function(h){h.onclick=function(){var a=h.parentNode,k=a.getAttribute('data-acc'),o=!a.classList.contains('open');a.classList.toggle('open',o);h.setAttribute('aria-expanded',o);A.acc=A.acc||{};A.acc[k]=o;
+    if(k==='cam'){if(o){if(A.camPrevFn&&A.camSel&&A.camSel.id)A.camPrevFn(A.camSel.id)}else camPrevStop()}
+    window.dispatchEvent(new Event('resize'))}});
+  var c=$('#formcard');if(c){c.addEventListener('change',accSum);c.addEventListener('input',accSum);c.addEventListener('click',function(){setTimeout(accSum,400)})}
+  accSum();
+}
 function applyMode(){
   var l=layoutVal(),half=$('#f_layout').value==='half',ai=$('#f_aion').checked;
   var hh=$('#mk_halfhint'),tw=$('#mk_twinw');if(hh)hh.style.display=half?'':'none';if(tw)tw.style.display=half?'':'none';
+  var mt2=$('#mk_times');if(mt2)mt2.style.display=l==='strip'?'':'none';
   var ms=$('#mk_strip'),mf=$('#mk_frame'),ab=$('#ai_box'),vw=$('#f_videow'),cb=$('#ai_custom'),pc=$('#f_stypers');
   if(ms)ms.style.display=l==='strip'?'':'none';
   if(mf)mf.style.display=l==='frame'?'':'none';
@@ -1856,21 +1897,24 @@ function frPaneHtml(e,k){
     '<div class="row" style="margin-top:8px;justify-content:center"><label class="btn sm ghost" style="cursor:pointer">📷 Probar con mi foto<input type="file" id="f_pvf'+sf+'" accept="image/*" class="hide-file"></label></div><p class="muted" id="f_pvn'+sf+'" style="font-size:13px;margin:6px 0 0;text-align:center"></p>';
 }
 function layoutVal(){var v=$('#f_layout').value;return v==='half'?'frame':v}
+function pbTimesHtml(e){
+  var sec=function(id,v){var o='';for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+' s</option>';return '<select id="'+id+'">'+o+'</select>'};
+  return '<div class="grid g2" style="margin-top:14px"><div><label class="f">Segundos entre foto y foto</label>'+sec('f_pbgap',e.pbGap?Math.round(e.pbGap):3)+'</div><div><label class="f">Segundos que se muestra cada foto al final</label>'+sec('f_pbshow',e.pbShow?Math.round(e.pbShow):3)+'</div></div>';
+}
 function pbPaneHtml(e){
   var sec=function(id,v){var o='';for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+' s</option>';return '<select id="'+id+'">'+o+'</select>'};
-  return '<h3 style="margin-top:4px">📸 Modo Photobooth (3 fotos en tira)</h3>'+
-    '<p class="muted">Se usa con el formato “Tira de 3 fotos” (pestaña Datos). Saca 3 fotos con cuenta regresiva, las acomoda en una tira de 620 × 1844 y arma una hoja de 1240 × 1844 (medida real de la DNP) con 2 tiras para imprimir. La cámara en vivo anda desde la página externa de la cabina.</p>'+
+  return ''+
+    '<p class="muted">Se usa con el formato “Tira de 3 fotos” (arriba). Saca 3 fotos con cuenta regresiva, las acomoda en una tira de 620 × 1844 y arma una hoja de 1240 × 1844 (medida real de la DNP) con 2 tiras para imprimir. La cámara en vivo anda desde la página externa de la cabina.</p>'+
     '<label class="f">Diseño de la tira (PNG de 620 × 1844 con los espacios de las fotos transparentes)</label>'+
     '<input type="file" id="f_tira" accept="image/png">'+
     '<div class="row" style="margin:10px 0"><button class="btn sm ghost" type="button" id="pb_auto">✨ Detectar huecos</button><button class="btn sm ghost" type="button" id="pb_reset">Restablecer posiciones</button><button class="btn sm ghost" type="button" id="pb_holes">🕳 Hacer transparentes los huecos</button><button class="btn sm ghost" type="button" id="pb_holesundo" style="display:none">↩ Deshacer transparencia</button>'+((e.hasTira)?'<button class="btn sm ghost" type="button" id="pb_rm">Quitar diseño</button>':'')+'</div>'+
     '<p class="muted">Arrastrá cada recuadro para moverlo y la esquina para cambiarle el tamaño. 1, 2 y 3 son el orden de las fotos, de arriba hacia abajo. Si te olvidaste de dejar los espacios transparentes, tocá “Hacer transparentes los huecos”: reconoce solo los 3 huecos de color liso y los agujerea, como una varita mágica. Si no los encuentra, poné cada recuadro sobre su hueco y tocalo de nuevo.</p>'+
     '<div class="chk-bg" id="pbed" style="position:relative;width:min(100%,300px);aspect-ratio:1/3;margin:0 auto;border-radius:6px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none"></div>'+
-    '<div class="grid g2" style="margin-top:14px"><div><label class="f">Segundos entre foto y foto</label>'+sec('f_pbgap',e.pbGap?Math.round(e.pbGap):3)+'</div><div><label class="f">Segundos que se muestra cada foto al final</label>'+sec('f_pbshow',e.pbShow?Math.round(e.pbShow):3)+'</div></div>'+
     '';
 }
 function printPaneHtml(e){
   var pon=e.printOn!==false;
-  return '<h3 style="margin-top:4px">🖨 Impresión</h3><label class="chk"><input type="checkbox" id="f_printon"'+(pon?' checked':'')+'> Este evento tiene impresión</label><p class="muted">Si lo desactivás, el invitado no ve el botón Imprimir, ni las copias, ni la hoja para imprimir.</p><div id="f_printopts" style="'+(pon?'':'display:none')+'"><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. La impresora se elige en la ventana de impresión del navegador.</p>'+
+  return '<label class="chk"><input type="checkbox" id="f_printon"'+(pon?' checked':'')+'> Este evento tiene impresión</label><p class="muted">Si lo desactivás, el invitado no ve el botón Imprimir, ni las copias, ni la hoja para imprimir.</p><div id="f_printopts" style="'+(pon?'':'display:none')+'"><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. La impresora se elige en la ventana de impresión del navegador.</p>'+
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
     '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>'+
@@ -2015,7 +2059,7 @@ function pbEdInit(){
 }
 function galPaneHtml(e){
   var g=e.gal||{},cc=!!(g.bg||g.text||g.accent),opt=function(v,t,c){return '<option value="'+v+'"'+(c?' selected':'')+'>'+t+'</option>'};
-  return '<h3 style="margin-top:4px">🖼 Galería de invitados</h3><p class="muted">Es el álbum que ven los invitados al escanear el QR de la foto o el QR de la galería. Todo se guarda por evento.</p>'+
+  return '<p class="muted">Es el álbum que ven los invitados al escanear el QR de la foto o el QR de la galería. Todo se guarda por evento.</p>'+
     '<label class="chk"><input type="checkbox" id="g_on"'+(g.on!==false?' checked':'')+'> Galería activada (si la apagás, el link de la galería dice “no disponible”)</label>'+
     '<label class="chk"><input type="checkbox" id="g_kbtn"'+(g.kioskBtn!==false?' checked':'')+'> Mostrar el botón “Álbum de fotos” en la pantalla de la cabina (cabina IA y Photobooth)</label>'+
     '<label class="chk"><input type="checkbox" id="g_showall"'+(g.showAll!==false?' checked':'')+'> Mostrar el botón “Ver toda la galería” en la página de descarga del invitado (QR)</label>'+
@@ -2023,7 +2067,7 @@ function galPaneHtml(e){
     '<div><label class="f">Mensaje en la página de la foto</label><input type="text" id="g_dlmsg" maxlength="140" value="'+esc(g.dlMsg||'')+'" placeholder="Ej: ¡Gracias por venir!"></div></div>'+
     '<label class="f">Nombre / título de la galería</label><input type="text" id="g_title" maxlength="80" value="'+esc(g.title||'')+'" placeholder="'+esc(e.name||'Nombre del evento')+'">'+
     '<label class="f">Subtítulo</label><input type="text" id="g_sub" maxlength="140" value="'+esc(g.subtitle||'')+'" placeholder="Ej: Tocá una foto para verla y descargarla">'+
-    '<h3 style="margin-top:16px">🎨 Diseño</h3>'+
+    ACC_END+accOpen('galdis','Diseño de la galería')+
     '<label class="chk"><input type="checkbox" id="g_showlogo"'+(g.showLogo!==false?' checked':'')+'> Mostrar logo arriba</label>'+
     '<label class="f">Logo de la galería (PNG con fondo transparente, <b>800 × 400 px</b>, proporción 2:1)</label><input type="file" id="g_logo" accept="image/png,image/jpeg"> <button class="btn sm ghost" type="button" id="g_logorm" style="display:none">Quitar logo propio</button><p class="muted" style="font-size:13px" id="g_logoinfo">Si no subís uno, se usa el logo general de OMG. Dejá aire alrededor: se muestra de unos 54 px de alto en el celular.</p>'+
     '<label class="f">Imagen de fondo (JPG o PNG vertical, <b>1080 × 1920 px</b>, proporción 9:16)</label><input type="file" id="g_bg" accept="image/png,image/jpeg"> <button class="btn sm ghost" type="button" id="g_bgrm" style="display:none">Quitar fondo</button><p class="muted" style="font-size:13px">Se ve fija detrás de las fotos y se recorta para llenar la pantalla: dejá lo importante en el centro. Conviene que sea oscura o suave para que se lean los textos. Se comprime sola a menos de 1 MB.</p>'+
@@ -2068,7 +2112,7 @@ function viewForm(){
   var e=A.editing||{},isNew=!e.id;
   var sel=(e.styles&&e.styles.length)?e.styles:['personalizado','caricatura','oleo','popart'];
   var elay=(e.pbLayout==='frame'&&e.frameSize==='half')?'half':(e.pbLayout||'strip');
-  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>')+'</div>'+subTabs('f',FORM_TABS)+'<div class="card">'+paneOpen('f','datos')+
+  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" target="_top">📱 Abrir cabina</a>')+'</div>'+subTabs('f',FORM_TABS)+'<div class="card" id="formcard">'+paneOpen('f','datos')+
     '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
     (BOOT.api?'<label class="f">Link del evento</label><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="muted" style="white-space:nowrap">'+esc(BOOT.base.replace(/^https?:\/\//,''))+'</span><input type="text" id="f_slug" maxlength="40" value="'+esc(e.slug||'')+'" placeholder="se arma solo con el nombre"></div><p class="muted">Cabina: <b>/link/cabina</b> · Galería: <b>/link/galeria</b></p>':'')+
     '<div class="grid g2"><div><label class="f">Fecha y hora de inicio</label><input type="datetime-local" id="f_date" value="'+esc(toLocalInput(e.date))+'"></div>'+
@@ -2076,21 +2120,33 @@ function viewForm(){
     '<label class="f">Lugar</label><input type="text" id="f_place" maxlength="120" value="'+esc(e.place||'')+'" placeholder="Salón, dirección…">'+
     '<label class="f">Mensaje de bienvenida</label><input type="text" id="f_welcome" maxlength="140" value="'+esc(e.welcome||'')+'" placeholder="Ej: ¡Sacate una selfie y mirá cómo te dibujamos!">'+
     '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label>'+
-    '</div>'+paneOpen('f','cam')+
-    '<h3 style="margin-top:0">📷 Cámara de la cabina</h3><p class="muted">Elegí qué cámara usa la cabina (por ejemplo la del iPad). Abrí este editor desde el mismo equipo que vas a usar para ver sus cámaras. Queda guardada en este equipo y vale para todos los eventos: la elegís una sola vez. En cada equipo (compu, iPad) se elige por separado.</p>'+
+    '</div>'+paneOpen('f','foto')+
+    '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única (vertical u horizontal, con marco)</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ Foto única 1200 × 900 (hoja 10×15 cortada a la mitad)</option></select>'+
+    accOpen('marco','Marco')+
+    '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Formato 10×7,5: la foto final mide 1240 × 922 (horizontal) o 922 × 1240 (vertical); se imprime en una hoja de 1240 × 1844 con 2 copias para cortar por la mitad. Marco vertical de 900 × 1200 y horizontal de 1200 × 900. Al imprimir sale una hoja 10×15 para cortar por la mitad (cada mitad 10 × 7,5 cm).</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
+    '<div id="mk_strip" style="margin-top:12px">'+pbPaneHtml(e)+'</div>'+
+    ACC_END+
+    accOpen('tiempos','Tiempos','mk_times')+pbTimesHtml(e)+ACC_END+
+    accOpen('cam','Cámara y filtros')+
+    '<p class="muted">Elegí qué cámara usa la cabina (por ejemplo la del iPad). Abrí este editor desde el mismo equipo que vas a usar para ver sus cámaras. Queda guardada en este equipo y vale para todos los eventos: la elegís una sola vez. En cada equipo (compu, iPad) se elige por separado.</p>'+
     '<div id="f_camcur" class="muted"></div>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_camfind" type="button">🔍 Buscar cámaras de este equipo</button><button class="btn sm ghost" id="f_camauto" type="button">Automática (frontal)</button></div><div id="f_camlist"></div>'+
     '<label class="chk"><input type="checkbox" id="f_cammir"'+((camDev()?camDev().mirror!==false:e.camMirror!==false)?' checked':'')+'> Espejar la imagen (para cámara frontal)</label>'+
     '<div class="camlay"><div class="camctl">'+camFxHtml()+'</div><div class="campv"><video id="f_camprev" playsinline muted autoplay style="display:none;width:100%;border-radius:12px"></video><div class="muted" id="f_camprevh" style="font-size:13px;text-align:center;margin-top:6px">Elegí una cámara para ver la imagen en vivo acá.</div></div></div>'+
-    '</div>'+paneOpen('f','marcos')+
-    '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única (vertical u horizontal, con marco)</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ Foto única 1200 × 900 (hoja 10×15 cortada a la mitad)</option></select>'+
-    '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Formato 10×7,5: la foto final mide 1240 × 922 (horizontal) o 922 × 1240 (vertical); se imprime en una hoja de 1240 × 1844 con 2 copias para cortar por la mitad. Marco vertical de 900 × 1200 y horizontal de 1200 × 900. Al imprimir sale una hoja 10×15 para cortar por la mitad (cada mitad 10 × 7,5 cm).</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
-    '<div id="mk_strip" style="margin-top:12px">'+pbPaneHtml(e)+'</div>'+
+    ACC_END+
     '</div>'+paneOpen('f','ai')+
-    '<h3 style="margin-top:4px">✨ Inteligencia artificial</h3><p class="muted">Apagada: la cabina saca fotos normales, sin efectos (tira de 3 fotos o foto única, según la pestaña Marcos). Prendida: el invitado elige un estilo y la IA transforma su foto. Cada foto usa crédito de OpenAI y suma unos segundos de espera. Las caras no se modifican.</p>'+
+    '<h3 style="margin-top:4px">✨ Inteligencia artificial</h3><p class="muted">Apagada: la cabina saca fotos normales, sin efectos (tira de 3 fotos o foto única, según la pestaña Foto). Prendida: el invitado elige un estilo y la IA transforma su foto. Cada foto usa crédito de OpenAI y suma unos segundos de espera. Las caras no se modifican.</p>'+
     '<label class="chk"><input type="checkbox" id="f_aion"'+(e.aiOn?' checked':'')+'> ✨ Activar IA en este evento</label>'+
     '<div id="ai_box">'+
-    '<label class="f">Estilos que puede elegir el invitado</label>'+
+    accOpen('estilos','Estilos')+
+    '<p class="muted">Los que puede elegir el invitado.</p>'+
+    A.settings.styles.filter(function(s){return !s.raw&&s.key!=='personalizado'}).map(function(s){return '<label class="chk"><input type="checkbox" class="f_sty" value="'+s.key+'"'+(sel.indexOf(s.key)>=0?' checked':'')+'> '+s.emoji+' '+esc(s.label)+'</label>'}).join('')+
+    '<h3 style="margin-top:16px">Fotos de ejemplo</h3><p class="muted">Las fotitos que ve el invitado al elegir estilo.</p>'+
+    (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los ejemplos.</p>':
+    '<label class="f">Foto base para generar ejemplos</label><input type="file" id="s_exphoto" accept="image/*"> <span class="muted" id="s_exinfo"></span>'+
+    '<div class="row" style="margin:10px 0"><button class="btn" id="s_exall">✨ Generar todos los ejemplos</button></div><div id="ev_ex"><p class="muted">Cargando…</p></div>')+
+    ACC_END+
+    accOpen('custom','Personalizado')+
     '<label class="chk"><input type="checkbox" class="f_sty" id="f_stypers" value="personalizado"'+(sel.indexOf('personalizado')>=0?' checked':'')+'> ✏️ Personalizado (tu propio prompt)</label>'+
     '<div id="ai_custom" class="card" style="margin:6px 0 12px">'+
     '<label class="f" style="margin-top:0">Prompt personalizado</label>'+
@@ -2099,21 +2155,23 @@ function viewForm(){
     '<input type="file" id="f_ref" accept="image/*">'+
     '<div class="row" style="margin-top:10px"><div class="chk-bg" style="border-radius:14px;padding:8px;min-height:60px;min-width:60px"><img id="f_refprev" style="max-height:160px;max-width:100%;display:none" alt=""></div><button class="btn sm ghost" type="button" id="f_rmref" style="display:none">Quitar referencia</button></div>'+
     '<p class="muted">Una foto de ejemplo para guiar a la IA (un fondo, un look, un objeto). La IA la usa como guía y no copia las caras que aparezcan en ella. Si la dejás vacía, usa solo tu prompt.</p></div>'+
-    A.settings.styles.filter(function(s){return !s.raw&&s.key!=='personalizado'}).map(function(s){return '<label class="chk"><input type="checkbox" class="f_sty" value="'+s.key+'"'+(sel.indexOf(s.key)>=0?' checked':'')+'> '+s.emoji+' '+esc(s.label)+'</label>'}).join('')+
+    ACC_END+
     '<div id="f_videow">'+'<label class="chk"><input type="checkbox" id="f_video"'+(e.makeVideo!==false?' checked':'')+'> 🎬 Hacer el video del dibujo (si lo apagás, la foto sale directo, sin animación)</label>'+'</div>'+
-    aiPhotoHtml(e)+
-    '<div id="f_sigw">'+
-    '<h3 style="margin-top:18px">✍️ Firma de la foto</h3><p class="muted">Sale escrita a mano, abajo a la derecha, en todas las fotos y dibujos del evento. Podés poner la empresa, los novios, la cumpleañera y la fecha.</p>'+
+    '<div id="f_sigw">'+accOpen('firma','Firma de la foto')+
+    '<p class="muted">Sale escrita a mano, abajo a la derecha, en todas las fotos y dibujos del evento. Podés poner la empresa, los novios, la cumpleañera y la fecha.</p>'+
     '<label class="chk"><input type="checkbox" id="f_sigon"'+(e.sigOn!==false?' checked':'')+'> Poner la firma en las fotos de este evento</label>'+
     '<label class="f">Línea 1 (nombres o empresa)</label><input type="text" id="f_sig1" maxlength="60" value="'+esc(e.sig1||'')+'" placeholder="Ej: Ana & Juan">'+
     '<label class="f">Línea 2 (fecha u otro texto)</label><input type="text" id="f_sig2" maxlength="60" value="'+esc(e.sig2||'')+'" placeholder="Ej: 12/03/2027">'+
     '<div class="grid g2"><div><label class="f">Tipografía de la firma</label><select id="f_sigfont">'+SIG_FONTS.map(function(o){return '<option value="'+o[0]+'"'+((e.sigFont||'dancing')===o[0]?' selected':'')+'>'+o[1]+' · '+o[2]+'</option>'}).join('')+'</select></div>'+
     '<div><label class="f">Color de la tinta</label><select id="f_sigcol">'+SIG_COLORS.map(function(o){return '<option value="'+o[0]+'"'+((e.sigColor||'black')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div></div>'+
-    '<div id="f_sigprev" style="background:#fff;border-radius:14px;margin-top:12px;padding:12px 18px;text-align:right;min-height:96px;overflow:hidden"></div><p class="muted">Vista previa. La firma va en una franja blanca debajo del dibujo, para que nunca lo tape.</p>'+'</div>'+
+    '<div id="f_sigprev" style="background:#fff;border-radius:14px;margin-top:12px;padding:12px 18px;text-align:right;min-height:96px;overflow:hidden"></div><p class="muted">Vista previa. La firma va en una franja blanca debajo del dibujo, para que nunca lo tape.</p>'+
+    ACC_END+'</div>'+
+    accOpen('aphoto','Probar con una foto')+aiPhotoHtml(e)+ACC_END+
     '</div>'+
-    '</div>'+paneOpen('f','print')+printPaneHtml(e)+
-    '</div>'+paneOpen('f','envio')+
-    '<h3 style="margin-top:4px">📧 Envío</h3><p class="muted">Cómo le llega la foto al invitado. Siempre puede escanear el QR de la cabina para bajarla al celular.</p>'+
+    '</div>'+paneOpen('f','entrega')+
+    accOpen('print','Impresión')+printPaneHtml(e)+ACC_END+
+    accOpen('mail','Mail')+
+    '<p class="muted">Cómo le llega la foto al invitado. Siempre puede escanear el QR de la cabina para bajarla al celular.</p>'+
     '<label class="chk"><input type="checkbox" id="f_email"'+(e.askEmail!==false?' checked':'')+'> Pedir el email para mandarle la foto</label>'+
     '<h3 style="margin-top:18px">✉️ Personalizar el mail</h3><p class="muted">Lo que recibe el invitado. Si dejás un campo vacío se usa el texto de siempre (se ve de ejemplo en gris). Podés usar <b>{evento}</b> y se reemplaza por el nombre del evento.</p>'+
     '<label class="f">Nombre del remitente</label><input type="text" id="f_mfrom" maxlength="60" value="'+esc(e.mailFrom||'')+'" placeholder="OMG Photobooth">'+
@@ -2123,14 +2181,11 @@ function viewForm(){
     '<div class="grid g2"><div><label class="f">Texto del botón</label><input type="text" id="f_mbtn" maxlength="40" value="'+esc(e.mailBtn||'')+'" placeholder="Ver y descargar"></div>'+
     '<div><label class="f">Pie del mail</label><input type="text" id="f_mfoot" maxlength="160" value="'+esc(e.mailFooter||'')+'" placeholder="OMG Photobooth · WhatsApp 11 7109-1586"></div></div>'+
     '<div class="card" style="margin-top:14px"><label class="f">Probar el mail</label><div class="row"><input type="email" id="f_mtest" style="flex:1;min-width:200px" placeholder="tu@mail.com" autocapitalize="off" value="'+esc(testMail())+'"><button class="btn sm" id="f_mtestgo" type="button">📧 Enviar mail de prueba</button></div><p class="muted" style="font-size:13px">Usa los textos de arriba aunque no los hayas guardado. Llega sin la foto adjunta.</p><div id="f_mtestmsg"></div></div>'+
-    '</div>'+paneOpen('f','gal')+galPaneHtml(e)+'</div>'+paneOpen('f','ej')+
-    '<h3 style="margin-top:4px">🖼️ Ejemplos de este evento</h3><p class="muted">Las fotitos que ve el invitado al elegir estilo. Cada evento arranca con los ejemplos básicos; acá los cambiás solo para este evento.</p>'+
-    (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los ejemplos.</p>':
-    '<label class="f">Foto base para generar ejemplos</label><input type="file" id="s_exphoto" accept="image/*"> <span class="muted" id="s_exinfo"></span>'+
-    '<div class="row" style="margin:10px 0"><button class="btn" id="s_exall">✨ Generar todos los ejemplos</button></div><div id="ev_ex"><p class="muted">Cargando…</p></div>')+
+    ACC_END+
+    accOpen('gal','Galería de invitados')+galPaneHtml(e)+ACC_END+
     '</div>'+
-    '<div id="f_err"></div>'+
-    '<div class="row" style="margin-top:14px"><button class="btn" id="f_save">Guardar evento</button>'+'<button class="btn ghost" id="f_cancel">Cancelar</button></div></div>';
+    '<div class="savebar"><div id="f_err"></div>'+
+    '<div class="row"><button class="btn" id="f_save">Guardar evento</button><button class="btn ghost" id="f_cancel">Cancelar</button></div></div></div>';
   return h;
 }
 function fmtTs(ts){if(!ts)return '–';try{return new Date(ts).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return '–'}}
@@ -2213,10 +2268,11 @@ function viewSettings(){
 function bindAdmin(){
   $$('.tab[data-tab]').forEach(function(t){t.onclick=function(){A.tab=t.getAttribute('data-tab');if(A.tab==='ai')TABST.s='ej';else if(A.tab==='settings')TABST.s='openai';renderAdmin()}});
   var rl=$('#a_reload');if(rl)rl.onclick=function(){goTop(BOOT.base)};
-  $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;if(g==='f'){if(k==='cam'){if(A.camPrevFn&&A.camSel&&A.camSel.id)A.camPrevFn(A.camSel.id)}else camPrevStop()}
+  $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;if(g==='f'){if(k==='foto'&&A.acc&&A.acc.cam){if(A.camPrevFn&&A.camSel&&A.camSel.id)A.camPrevFn(A.camSel.id)}else camPrevStop()}
     $$('.stab[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x===t)});
     $$('.pane[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')===k)})}});
   var nb=$('#newev');if(nb)nb.onclick=function(){A.editing=null;A.frameData=undefined;A.frameHData=undefined;A.tab='form';renderAdmin()};
+  $$('[data-more]').forEach(function(b){b.onclick=function(){var m=$('#more_'+b.getAttribute('data-more')),o=!m.classList.contains('on');$$('.moremenu').forEach(function(x){x.classList.remove('on')});$$('[data-more]').forEach(function(x){x.setAttribute('aria-expanded','false')});m.classList.toggle('on',o);b.setAttribute('aria-expanded',o)}});
   $$('[data-act]').forEach(function(b){b.onclick=function(){adminAct(b.getAttribute('data-act'),b.getAttribute('data-id'),b)}});
   var gb=$('#gback');if(gb)gb.onclick=function(){A.tab='events';renderAdmin()};
   var sb=$('#sback');if(sb)sb.onclick=function(){A.tab='events';renderAdmin()};
@@ -2375,7 +2431,7 @@ function bindForm(){
     var camCur=function(){var c=$('#f_camcur');if(c)c.textContent=(A.camSel&&A.camSel.id)?('Cámara elegida: '+(A.camSel.label||'(sin nombre)')):'Cámara automática (frontal).'};
     var camPrev=function(id){var pv=$('#f_camprev');if(!pv)return;camPrevStop();if(!id){pv.style.display='none';var hh2=$('#f_camprevh');if(hh2)hh2.style.display='';return}
       navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id}},audio:false}).then(function(st){A.camStream=st;pv.srcObject=st;pv.style.display='block';var hh=$('#f_camprevh');if(hh)hh.style.display='none';pv.style.transform=$('#f_cammir').checked?'scaleX(-1)':'none'}).catch(function(){toast('No pude abrir esa cámara')})};
-    camCur();A.camPrevFn=camPrev;if(TABST.f==='cam'&&A.camSel&&A.camSel.id)camPrev(A.camSel.id);
+    camCur();A.camPrevFn=camPrev;if(TABST.f==='foto'&&A.acc&&A.acc.cam&&A.camSel&&A.camSel.id)camPrev(A.camSel.id);
     cf.onclick=function(){
       if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Este navegador no permite elegir cámara');return}
       navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(st){st.getTracks().forEach(function(t){t.stop()});return navigator.mediaDevices.enumerateDevices()}).then(function(l){
@@ -2403,7 +2459,7 @@ function bindForm(){
     api('sendTestMail',A.token,to,{id:(A.editing&&A.editing.id)||'',name:$('#f_name').value.trim(),aiOn:$('#f_aion').checked,styles:$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value}),pbLayout:layoutVal(),mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim()})
       .then(function(){msg.innerHTML='<div class="ok">📧 Listo, revisá tu bandeja (y el spam)</div>'}).catch(function(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>'}).then(function(){mt.disabled=false;mt.textContent='📧 Enviar mail de prueba'});
   };
-  galInit();cfxInit();
+  galInit();cfxInit();accBind();
   $('#f_cancel').onclick=function(){A.tab='events';renderAdmin()};
   $('#f_save').onclick=function(){
     var b=$('#f_save'),styles=$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value});
@@ -2492,11 +2548,12 @@ function evRenderEx(){
   var b=$('#ev_ex');if(!b)return;
   b.innerHTML=EVS.filter(function(x){return x.sel}).map(function(st){return '<div class="exrow"><img id="ex_'+st.key+'" src="'+(st.ex||'')+'" alt=""'+(st.ex?'':' style="visibility:hidden"')+'><div style="flex:1"><b>'+st.emoji+' '+esc(st.label)+'</b>'+(st.exCustom?' <span class="muted" style="font-size:13px">· propio</span>':'')+'</div>'+
     '<button class="btn sm" data-exgen="'+st.key+'">Generar</button><label class="btn sm ghost" style="cursor:pointer">Subir<input type="file" accept="image/*" data-exup="'+st.key+'" style="display:none"></label></div>'}).join('')||'<p class="muted">Este evento no tiene estilos de dibujo.</p>';
+  $$('.f_sty').forEach(function(c){var st=EVS.filter(function(x){return x.key===c.value})[0];if(!st||!st.ex||c.value==='personalizado')return;var lb=c.parentNode,im=lb.querySelector('.sthumb');if(!im){im=document.createElement('img');im.className='sthumb';im.alt='';lb.appendChild(im)}im.src=st.ex});
   bindEvEx();
 }
 function bindEvEx(){
   var id=A.editing.id,EX=window.__exsrc||null;
-  function exSet(key,url){EVS.forEach(function(x){if(x.key===key){x.ex=url;x.exCustom=true}});var im=$('#ex_'+key);if(im){im.src=url;im.style.visibility='visible'}}
+  function exSet(key,url){EVS.forEach(function(x){if(x.key===key){x.ex=url;x.exCustom=true}});var th=$$('.f_sty').filter(function(c){return c.value===key})[0];th=th&&th.parentNode.querySelector('.sthumb');if(th)th.src=url;var im=$('#ex_'+key);if(im){im.src=url;im.style.visibility='visible'}}
   function exSmall(dataUrl){return loadImg(dataUrl).then(function(img){var s=Math.min(1,480/Math.max(img.naturalWidth,img.naturalHeight));var c=mk(Math.round(img.naturalWidth*s),Math.round(img.naturalHeight*s));var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)})}
   function exOne(key){
     if(!EX)return Promise.reject(new Error('Primero elegí la foto base'));
