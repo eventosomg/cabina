@@ -871,14 +871,14 @@ function isRaw(){var s=curStyle();return !!(s&&s.raw)}
 /* estilos que conservan el formato en que se saco la foto (sin marco): fotos sin efectos, Personalizado y Marco con IA */
 function keepFmt(){var s=curStyle();return !!(s&&(s.raw||s.keep))}
 function rawOrient(){if(B.orient==='v'||B.orient==='h')return B.orient;return B.rawW>B.rawH?'h':'v'}
+/* formato 1200x900: se usa el marco de la orientacion pedida; si solo hay uno, se usa ese (y define la orientacion de la foto) */
+function halfFrame(pref){var c=[B.frameImg,B.frameImgH].filter(Boolean),i;for(i=0;i<c.length;i++)if((c[i].naturalWidth>c[i].naturalHeight?'h':'v')===pref)return c[i];return c[0]||null}
 function curFrame(){
-  var o=rawOrient(),F=o==='h'?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH);
-  if(B.half&&F&&(F.naturalWidth>F.naturalHeight)!==(o==='h'))return null;
-  return F;
+  if(B.half)return halfFrame(rawOrient());
+  return rawOrient()==='h'?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH);
 }
 /* formato 1200x900: tamano fijo de la foto final segun la orientacion */
-function curFrameFor_(F){if(!F)return false;var land=window.innerWidth>window.innerHeight;return (F.naturalWidth>F.naturalHeight)===land}
-function halfDims(){return rawOrient()==='h'?{w:1200,h:900}:{w:900,h:1200}}
+function halfDims(){var F=halfFrame(rawOrient()),o=F?(F.naturalWidth>F.naturalHeight?'h':'v'):rawOrient();return o==='h'?{w:1200,h:900}:{w:900,h:1200}}
 function drawCoverClip(ctx,img,x,y,w,h){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();drawCover(ctx,img,x,y,w,h);ctx.restore()}
 /* zona transparente del marco (donde se ve la foto), en fracciones 0..1 */
 function frameOpening(F){
@@ -1033,8 +1033,8 @@ function renderAiCam(){
     PB.onRot=function(){if(B.step==='aicam')aiFrameSet()};window.addEventListener('resize',PB.onRot);window.addEventListener('orientationchange',PB.onRot);
     function aiFrameSet(){
       var fi=$('#aiframe');if(!fi||!v.videoWidth)return;
-      var F=window.innerWidth>window.innerHeight?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH);
-      if(B.half&&!curFrameFor_(F)){fi.style.display='none';var sg0=$('#aistage');if(sg0){var fr0=window.innerWidth>window.innerHeight?4/3:3/4;sg0.style.aspectRatio=(fr0>1?'4/3':'3/4');sg0.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*fr0)+'px'}return}
+      var land0=window.innerWidth>window.innerHeight,F=B.half?halfFrame(land0?'h':'v'):(land0?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH));
+      if(B.half&&!F){fi.style.display='none';var sg0=$('#aistage');if(sg0){var fr0=window.innerWidth>window.innerHeight?4/3:3/4;sg0.style.aspectRatio=(fr0>1?'4/3':'3/4');sg0.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*fr0)+'px'}return}
       if(F&&F.src){
         fi.src=F.src;fi.style.display='block';fi.style.objectFit='fill';
         var fw=F.naturalWidth||F.width,fh=F.naturalHeight||F.height,sg=$('#aistage');
