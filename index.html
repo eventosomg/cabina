@@ -1573,7 +1573,7 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Datos'],['cam','📷 Cámara'],['marcos','🖼️ Marcos'],['ai','✨ IA'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['firma','✍️ Firma'],['print','🖨 Impresión'],['envio','📧 Envío'],['gal','🖼 Galería']];
+var FORM_TABS=[['datos','📝 Datos'],['cam','📷 Cámara'],['marcos','🖼️ Marcos'],['ai','✨ IA'],['ej','🖼️ Ejemplos'],['prompts','📝 Prompts de estilos'],['print','🖨 Impresión'],['envio','📧 Envío'],['gal','🖼 Galería']];
 function applyMode(){
   var l=layoutVal(),half=$('#f_layout').value==='half',ai=$('#f_aion').checked;
   var hh=$('#mk_halfhint'),tw=$('#mk_twinw');if(hh)hh.style.display=half?'':'none';if(tw)tw.style.display=half?'':'none';
@@ -1583,7 +1583,7 @@ function applyMode(){
   if(ab)ab.style.display=ai?'':'none';
   if(vw)vw.style.display=l==='frame'?'':'none';
   if(cb&&pc)cb.style.display=pc.checked?'':'none';
-  var show={ej:ai,prompts:ai,firma:l==='frame'};
+  var show={ej:ai,prompts:ai},sw=$('#f_sigw');if(sw)sw.style.display=l==='frame'?'':'none';
   $$('.stab[data-pg="f"]').forEach(function(t){var k=t.getAttribute('data-pk');t.style.display=(k in show&&!show[k])?'none':''});
   if(TABST.f in show&&!show[TABST.f]){TABST.f='datos';$$('.stab[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pk')==='datos')});$$('.pane[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')==='datos')})}
 }
@@ -1846,6 +1846,14 @@ function viewForm(){
     '<p class="muted">Una foto de ejemplo para guiar a la IA (un fondo, un look, un objeto). La IA la usa como guía y no copia las caras que aparezcan en ella. Si la dejás vacía, usa solo tu prompt.</p></div>'+
     A.settings.styles.filter(function(s){return !s.raw&&s.key!=='personalizado'}).map(function(s){return '<label class="chk"><input type="checkbox" class="f_sty" value="'+s.key+'"'+(sel.indexOf(s.key)>=0?' checked':'')+'> '+s.emoji+' '+esc(s.label)+'</label>'}).join('')+
     '<div id="f_videow">'+'<label class="chk"><input type="checkbox" id="f_video"'+(e.makeVideo!==false?' checked':'')+'> 🎬 Hacer el video del dibujo (si lo apagás, la foto sale directo, sin animación)</label>'+'</div>'+
+    '<div id="f_sigw">'+
+    '<h3 style="margin-top:18px">✍️ Firma de la foto</h3><p class="muted">Sale escrita a mano, abajo a la derecha, en todas las fotos y dibujos del evento. Podés poner la empresa, los novios, la cumpleañera y la fecha.</p>'+
+    '<label class="chk"><input type="checkbox" id="f_sigon"'+(e.sigOn!==false?' checked':'')+'> Poner la firma en las fotos de este evento</label>'+
+    '<label class="f">Línea 1 (nombres o empresa)</label><input type="text" id="f_sig1" maxlength="60" value="'+esc(e.sig1||'')+'" placeholder="Ej: Ana & Juan">'+
+    '<label class="f">Línea 2 (fecha u otro texto)</label><input type="text" id="f_sig2" maxlength="60" value="'+esc(e.sig2||'')+'" placeholder="Ej: 12/03/2027">'+
+    '<div class="grid g2"><div><label class="f">Tipografía de la firma</label><select id="f_sigfont">'+SIG_FONTS.map(function(o){return '<option value="'+o[0]+'"'+((e.sigFont||'dancing')===o[0]?' selected':'')+'>'+o[1]+' · '+o[2]+'</option>'}).join('')+'</select></div>'+
+    '<div><label class="f">Color de la tinta</label><select id="f_sigcol">'+SIG_COLORS.map(function(o){return '<option value="'+o[0]+'"'+((e.sigColor||'black')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div></div>'+
+    '<div id="f_sigprev" style="background:#fff;border-radius:14px;margin-top:12px;padding:12px 18px;text-align:right;min-height:96px;overflow:hidden"></div><p class="muted">Vista previa. La firma va en una franja blanca debajo del dibujo, para que nunca lo tape.</p>'+'</div>'+
     '</div>'+
     '</div>'+paneOpen('f','print')+printPaneHtml(e)+
     '</div>'+paneOpen('f','envio')+
@@ -1867,14 +1875,6 @@ function viewForm(){
     '</div>'+paneOpen('f','prompts')+
     '<h3 style="margin-top:4px">📝 Prompts de estilos de este evento</h3><p class="muted">El texto que se le manda a la IA en cada estilo. Cada evento arranca con los prompts básicos; lo que cambies acá vale solo para este evento. “Volver al básico” lo restaura.</p>'+
     (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los prompts.</p>':'<div id="pr_box"><p class="muted">Cargando…</p></div>')+
-    '</div>'+paneOpen('f','firma')+
-    '<h3 style="margin-top:4px">✍️ Firma de la foto</h3><p class="muted">Sale escrita a mano, abajo a la derecha, en todas las fotos y dibujos del evento. Podés poner la empresa, los novios, la cumpleañera y la fecha.</p>'+
-    '<label class="chk"><input type="checkbox" id="f_sigon"'+(e.sigOn!==false?' checked':'')+'> Poner la firma en las fotos de este evento</label>'+
-    '<label class="f">Línea 1 (nombres o empresa)</label><input type="text" id="f_sig1" maxlength="60" value="'+esc(e.sig1||'')+'" placeholder="Ej: Ana & Juan">'+
-    '<label class="f">Línea 2 (fecha u otro texto)</label><input type="text" id="f_sig2" maxlength="60" value="'+esc(e.sig2||'')+'" placeholder="Ej: 12/03/2027">'+
-    '<div class="grid g2"><div><label class="f">Tipografía de la firma</label><select id="f_sigfont">'+SIG_FONTS.map(function(o){return '<option value="'+o[0]+'"'+((e.sigFont||'dancing')===o[0]?' selected':'')+'>'+o[1]+' · '+o[2]+'</option>'}).join('')+'</select></div>'+
-    '<div><label class="f">Color de la tinta</label><select id="f_sigcol">'+SIG_COLORS.map(function(o){return '<option value="'+o[0]+'"'+((e.sigColor||'black')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div></div>'+
-    '<div id="f_sigprev" style="background:#fff;border-radius:14px;margin-top:12px;padding:12px 18px;text-align:right;min-height:96px;overflow:hidden"></div><p class="muted">Vista previa. La firma va en una franja blanca debajo del dibujo, para que nunca lo tape.</p>'+
     '</div>'+
     '<div id="f_err"></div>'+
     '<div class="row" style="margin-top:14px"><button class="btn" id="f_save">Guardar evento</button>'+'<button class="btn ghost" id="f_cancel">Cancelar</button></div></div>';
