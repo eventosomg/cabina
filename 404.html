@@ -1979,6 +1979,7 @@ function viewForm(){
     '<p class="muted">Una foto de ejemplo para guiar a la IA (un fondo, un look, un objeto). La IA la usa como guía y no copia las caras que aparezcan en ella. Si la dejás vacía, usa solo tu prompt.</p></div>'+
     A.settings.styles.filter(function(s){return !s.raw&&s.key!=='personalizado'}).map(function(s){return '<label class="chk"><input type="checkbox" class="f_sty" value="'+s.key+'"'+(sel.indexOf(s.key)>=0?' checked':'')+'> '+s.emoji+' '+esc(s.label)+'</label>'}).join('')+
     '<div id="f_videow">'+'<label class="chk"><input type="checkbox" id="f_video"'+(e.makeVideo!==false?' checked':'')+'> 🎬 Hacer el video del dibujo (si lo apagás, la foto sale directo, sin animación)</label>'+'</div>'+
+    aiPhotoHtml(e)+
     '<div id="f_sigw">'+
     '<h3 style="margin-top:18px">✍️ Firma de la foto</h3><p class="muted">Sale escrita a mano, abajo a la derecha, en todas las fotos y dibujos del evento. Podés poner la empresa, los novios, la cumpleañera y la fecha.</p>'+
     '<label class="chk"><input type="checkbox" id="f_sigon"'+(e.sigOn!==false?' checked':'')+'> Poner la firma en las fotos de este evento</label>'+
@@ -2112,6 +2113,7 @@ function adminAct(act,id,btn){
 }
 function bindForm(){
   if(A.editing&&A.editing.id)evStylesLoad();
+  aiPhotoBind();
   var f=$('#f_frame');
   f.onchange=function(){
     if(!f.files[0])return;
@@ -2277,6 +2279,63 @@ function bindForm(){
   };
 }
 var EVS=[];
+/* ---- panel: aplicar un estilo de IA a una foto subida (con video si esta tildado) ---- */
+function aiPhotoStyles(e){
+  var all=(A.settings&&A.settings.styles)||[];
+  return ((e&&e.styles)||[]).map(function(k){return all.filter(function(s){return s.key===k&&!s.raw&&!s.pb})[0]}).filter(Boolean);
+}
+function aiPhotoHtml(e){
+  var h='<div class="card" style="margin-top:16px"><h3 style="margin-top:0">🖼️ Aplicar IA a una foto</h3>',l=aiPhotoStyles(e);
+  if(!e.id)return h+'<p class="muted">Guardá el evento primero y después vas a poder subir una foto acá.</p></div>';
+  if(!l.length)return h+'<p class="muted">Tildá al menos un estilo, guardá el evento y después subí la foto acá.</p></div>';
+  return h+'<p class="muted">Subí una foto (por ejemplo, una que te mandaron) y la IA le aplica el estilo, con el marco y la firma del evento. Si el video está tildado, también hace el video del dibujo. Queda en la galería, con su QR.</p>'+
+    '<input type="file" id="ap_file" accept="image/*">'+
+    '<label class="f">Estilo</label><select id="ap_sty">'+l.map(function(s){return '<option value="'+s.key+'">'+s.emoji+' '+esc(s.label)+'</option>'}).join('')+'</select>'+
+    '<div class="row" style="margin-top:12px"><button class="btn" type="button" id="ap_go">✨ Aplicar efecto</button></div>'+
+    '<div id="ap_msg" class="muted" style="margin-top:10px"></div>'+
+    '<canvas class="draw" id="ap_cv" style="display:none;max-width:100%;max-height:60vh"></canvas>'+
+    '<div id="ap_out" style="text-align:center"></div></div>';
+}
+function aiPhotoBind(){
+  var go=$('#ap_go');if(!go)return;
+  var id=A.editing.id;
+  go.onclick=function(){
+    var f=$('#ap_file').files[0];if(!f){toast('Elegí una foto primero');return}
+    var sty=$('#ap_sty').value,wantVideo=$('#f_video').checked&&layoutVal()==='frame',msg=$('#ap_msg'),out=$('#ap_out'),cv=$('#ap_cv'),photo;
+    go.disabled=true;out.innerHTML='';cv.style.display='none';msg.textContent='Preparando la foto…';
+    Promise.all([api('getEvent',id),downscale(f,1600,'image/jpeg',0.92)]).then(function(r){
+      var ev=r[0];photo=r[1];
+      var strip=ev.pbLayout==='strip';
+      B.mode='admin';B.ev=ev;B.half=!!(!strip&&ev.frameSize==='half');B.aiStrip=false;B.pbOn=false;
+      ev.styles=ev.styles.filter(function(s){return !s.pb});B.style=sty;B.orient='auto';
+      return Promise.all([loadImg(photo),!strip&&ev.frame?loadImg(ev.frame):null,!strip&&ev.frameH?loadImg(ev.frameH):null,loadFonts()]);
+    }).then(function(r){
+      B.rawW=r[0].naturalWidth;B.rawH=r[0].naturalHeight;B.frameImg=r[1];B.frameImgH=r[2];
+      msg.textContent='Dibujando con IA… puede tardar un minuto. No cierres esta pantalla.';
+      return apiR(3,'generateImage',id,sty,'','',photo,genSize());
+    }).then(loadImg).then(function(img){return keepFmt()?fitRaw(img):img}).then(function(img){
+      if(!wantVideo)return {img:img,video:null};
+      msg.textContent='Grabando el video del dibujo…';
+      var L=layoutFor(img,720);cv.width=L.W;cv.height=L.H;cv.style.display='block';cv.style.margin='12px auto';
+      return runDrawing(cv,img,L.F,function(c){drawSignature(c,L.sig)},L.pic).then(function(v){return {img:img,video:v&&v.blob?v:null}});
+    }).then(function(x){
+      var final=composeFinal(x.img),url=x.video?URL.createObjectURL(x.video.blob):'';
+      cv.style.display='none';
+      out.innerHTML='<img alt="Resultado" style="max-width:100%;max-height:60vh;border-radius:14px;margin-top:12px" src="'+final+'">'+
+        (url?'<video src="'+url+'" poster="'+final+'" controls playsinline loop style="display:block;max-width:100%;max-height:60vh;margin:12px auto;border-radius:14px"></video>':'')+'<div id="ap_save"></div>';
+      msg.textContent='Guardando en la galería…';
+      return (x.video?blobToDataUrl(x.video.blob):Promise.resolve(null)).then(function(v){
+        var pl={name:'',style:sty,email:'',image:final,video:v,videoExt:x.video?x.video.ext:'',pid:newPid()};
+        if(BOOT.api)pl.base=BOOT.base;
+        return apiR(3,'savePhoto',id,pl);
+      }).then(function(s){
+        msg.textContent=wantVideo&&!x.video?'Listo, pero este navegador no pudo grabar el video.':'¡Listo! Ya está en la galería del evento.';
+        $('#ap_save').innerHTML='<div class="row" style="justify-content:center;margin:12px 0"><a class="btn" href="'+dlUrl(s.imageId)+'" target="_top">⬇︎ Descargar foto</a>'+(s.videoId?'<a class="btn ghost" href="'+dlUrl(s.videoId)+'" target="_top">🎬 Descargar video</a>':'')+'</div>'+
+          (s.url?'<div class="qr">'+qrSvg(s.url)+'</div><p class="muted">Escaneá para llevarla al celular</p>':'');
+      });
+    }).catch(function(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>'}).then(function(){go.disabled=false});
+  };
+}
 function evStylesLoad(){
   api('getEventStyles',A.token,A.editing.id).then(function(l){EVS=l;evRenderEx();renderPrompts(l)}).catch(function(e){var m='<div class="err">'+esc(e.message)+'</div>',a=$('#ev_ex'),b=$('#pr_box');if(a)a.innerHTML=m;if(b)b.innerHTML=m});
 }
