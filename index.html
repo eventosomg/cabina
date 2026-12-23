@@ -1994,8 +1994,14 @@ function accBind(){
   var c=$('#formcard');if(c){c.addEventListener('change',accSum);c.addEventListener('input',accSum);c.addEventListener('click',function(){setTimeout(accSum,400)})}
   accSum();
 }
+/* medidas reales con las que trabaja la app (hoja DNP 1240 x 1844): si cambian, se cambian aca */
+var SIZES={strip:[['Tira','620 × 1844']],frame:[['Vertical','1240 × 1844'],['Horizontal','1844 × 1240']],half:[['Vertical','922 × 1240'],['Horizontal','1240 × 922']]};
+var SIZES_T={strip:'Entran 2 tiras por hoja 10×15.',frame:'Ocupa la hoja 10×15 entera.',half:'Entran 2 fotos por hoja 10×15.'};
 function applyMode(){
   var l=layoutVal(),half=$('#f_layout').value==='half',ai=$('#f_aion').checked;
+  var fk=$('#f_layout').value,sz=SIZES[fk],bx=$('#f_sizes');
+  if(bx)bx.innerHTML='<b>📐 Medidas para armar el diseño (PNG)</b>'+sz.map(function(x){return '<div style="margin-top:6px">'+x[0]+': <b>'+x[1]+' px</b></div>'}).join('')+'<p class="muted" style="margin:8px 0 0">'+SIZES_T[fk]+' No pongas textos ni logos pegados al borde: la impresora recorta un poquito.</p>';
+  if(sz[1]){if($('#f_szv'))$('#f_szv').textContent=sz[0][1];if($('#f_szh'))$('#f_szh').textContent=sz[1][1]}
   var hh=$('#mk_halfhint'),tw=$('#mk_twinw');if(hh)hh.style.display=half?'':'none';if(tw)tw.style.display=half?'':'none';
   var mt2=$('#mk_times');if(mt2)mt2.style.display=l==='strip'?'':'none';
   var ms=$('#mk_strip'),mf=$('#mk_frame'),ab=$('#ai_box'),vw=$('#f_videow'),cb=$('#ai_custom'),pc=$('#f_stypers');
@@ -2015,7 +2021,7 @@ function pbDefSlots(){return [{x:.08,y:.03,w:.84,h:.28},{x:.08,y:.35,w:.84,h:.28
 function frPaneHtml(e,k){
   var h=k==='h',sf=h?'h':'',has=h?e.hasFrameH:e.hasFrame;
   return '<h3 style="margin-top:'+(h?'22':'4')+'px">'+(h?'🖼 Marco horizontal (opcional)':'🖼 Marco vertical')+'</h3>'+
-    '<label class="f">'+(h?'Marco horizontal (PNG, por ejemplo 1240 × 922). Se usa en las fotos horizontales':'Marco vertical (PNG, por ejemplo 922 × 1240). Se usa en los dibujos y en las fotos verticales')+'</label>'+
+    '<label class="f">'+(h?'Marco horizontal (PNG de <span id="f_szh"></span> px). Se usa en las fotos horizontales':'Marco vertical (PNG de <span id="f_szv"></span> px). Se usa en los dibujos y en las fotos verticales')+'</label>'+
     '<input type="file" id="f_frame'+sf+'" accept="image/png">'+
     '<div class="row" style="margin:10px 0"><button class="btn sm ghost" type="button" id="f_hfind'+sf+'">✨ Detectar hueco</button><button class="btn sm ghost" type="button" id="f_hcut'+sf+'">🕳 Hacer transparente el hueco</button><button class="btn sm ghost" type="button" id="f_hundo'+sf+'" style="display:none">↩ Deshacer transparencia</button><button class="btn sm ghost" type="button" id="f_pvm'+sf+'">👁 Ver solo la transparencia</button><button class="btn sm ghost" type="button" id="f_pvr'+sf+'" style="display:none">↺ Hueco automático</button>'+(has?'<button class="btn sm ghost" type="button" id="f_rmframe'+sf+'">Quitar marco</button>':'')+'</div>'+
     '<p class="muted">El recuadro rosa marca el hueco donde va la foto: arrastralo para moverlo y tirá de la esquina para cambiarle el tamaño. La foto se agranda 10 px por cada lado para que el marco la tape bien y no se vea el fondo. Si te olvidaste de dejarlo transparente, tocá “Hacer transparente el hueco”: reconoce solo la zona de color liso y la agujerea, como una varita mágica (el corte queda 1 px más grande para que no haya bordes). Si el marco ya tiene el hueco transparente, no toca nada. La foto de ejemplo muestra cómo queda adentro del marco.</p>'+
@@ -2247,9 +2253,9 @@ function viewForm(){
     '<label class="f">Mensaje de bienvenida</label><input type="text" id="f_welcome" maxlength="140" value="'+esc(e.welcome||'')+'" placeholder="Ej: ¡Sacate una selfie y mirá cómo te dibujamos!">'+
     '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label>'+
     '</div>'+paneOpen('f','foto')+
-    '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única (vertical u horizontal, con marco)</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ Foto única 1200 × 900 (hoja 10×15 cortada a la mitad)</option></select>'+
+    '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos · 620×1844</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única · 1240×1844</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ 2 en 10×15 · 1240×922</option></select><div class="card" id="f_sizes" style="margin:10px 0 14px;padding:12px 14px"></div>'+
     accOpen('marco','Marco')+
-    '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Formato 10×7,5: la foto final mide 1240 × 922 (horizontal) o 922 × 1240 (vertical); se imprime en una hoja de 1240 × 1844 con 2 copias para cortar por la mitad. Marco vertical de 900 × 1200 y horizontal de 1200 × 900. Al imprimir sale una hoja 10×15 para cortar por la mitad (cada mitad 10 × 7,5 cm).</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
+    '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Al imprimir sale una hoja 10×15 para cortar por la mitad: cada foto queda de 10 × 7,5 cm.</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
     '<div id="mk_strip" style="margin-top:12px">'+pbPaneHtml(e)+'</div>'+
     ACC_END+
     accOpen('tiempos','Tiempos','mk_times')+pbTimesHtml(e)+ACC_END+
