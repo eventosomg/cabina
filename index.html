@@ -1387,9 +1387,15 @@ function renderAiCam(){
       B.selfieHi=cv.toDataURL('image/jpeg',0.9);B.rawW=cv.width;B.rawH=cv.height;
       var s2=Math.min(1,1024/Math.max(cv.width,cv.height)),c2=mk(Math.round(cv.width*s2),Math.round(cv.height*s2));
       c2.getContext('2d').drawImage(cv,0,0,c2.width,c2.height);
-      B.selfie=c2.toDataURL('image/jpeg',0.9);B.step='options';B.error='';renderBooth();
+      B.selfie=c2.toDataURL('image/jpeg',0.9);afterShot();
     })();
   };
+}
+/* foto sin IA y sin datos para completar: va directo a la pantalla de compartir */
+function afterShot(){
+  var e=B.ev;B.error='';
+  if(isRaw()&&e.styles.length<2&&e.showName===false&&e.showMsg===false&&!e.askEmail){startRaw();return}
+  B.step='options';renderBooth();
 }
 function bindBooth(){
   var ap=$('#aiprint');if(ap)ap.onclick=function(){printFinal(B.final,+$('#aicop').value||1)};
@@ -1400,7 +1406,7 @@ function bindBooth(){
       B.rawW=im.naturalWidth;B.rawH=im.naturalHeight;
       var s=Math.min(1,1024/Math.max(im.naturalWidth,im.naturalHeight)),c=mk(Math.round(im.naturalWidth*s),Math.round(im.naturalHeight*s));
       c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-      B.selfie=c.toDataURL('image/jpeg',0.9);B.step='options';B.error='';renderBooth();
+      B.selfie=c.toDataURL('image/jpeg',0.9);afterShot();
     })}).catch(function(e){toast('No pude leer la foto: '+e.message)});
   });
   var br=$('#brand');
