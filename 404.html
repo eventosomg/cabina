@@ -1841,8 +1841,8 @@ function pbCompose(){
   if(B.tiraImg)x.drawImage(B.tiraImg,0,0,620,1844);
   var sheet=mk(1240,1844),y=sheet.getContext('2d');
   y.fillStyle='#fff';y.fillRect(0,0,1240,1844);y.drawImage(strip,0,0);y.drawImage(strip,620,0);
-  /* la DNP imprime la segunda tira corrida a la derecha: se redibuja 24 px (2 mm) a la izquierda; la copia de abajo rellena el borde */
-  y.drawImage(strip,620-24,0);
+  /* centrado medido en la DNP: la 1ra tira va 6 px a la derecha y la 2da 17 px a la izquierda; las copias de abajo rellenan los bordes */
+  y.drawImage(strip,6,0);y.drawImage(strip,620-17,0);
   return {strip:strip.toDataURL('image/jpeg',0.93),sheet:sheet.toDataURL('image/jpeg',0.95)};
 }
 function pbPrint(n){printUrl(PB.sheetUrl,n)}
