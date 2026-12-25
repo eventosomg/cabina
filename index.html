@@ -1730,9 +1730,9 @@ function printNow(url,n,done){
   n=Math.max(1,Math.min(20,n||1));
   fetch(url).then(function(r){return r.blob()}).then(function(b){
     var u=URL.createObjectURL(b),f=document.createElement('iframe');
-    f.style.cssText='position:fixed;left:-10000px;top:0;width:4in;height:6in;border:0';
+    f.style.cssText='position:fixed;left:-10000px;top:0;width:4.1333in;height:6.146in;border:0';
     var ad=prnAdj(),tr='translate('+(ad.x/300)+'in,'+(ad.y/300)+'in)',eg=ad.e/300,imgs='';for(var i=0;i<n;i++)imgs+='<div class="pg"><img src="'+u+'"></div>';
-    f.srcdoc='<!doctype html><html><head><style>@page{size:4in 6in;margin:0}html,body{margin:0;padding:0}.pg{width:4in;height:6in;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc(4in + '+(2*eg)+'in);height:calc(6in + '+(2*eg)+'in);max-width:none;object-fit:fill;transform:'+tr+'}</style></head><body>'+imgs+'</body></html>';
+    f.srcdoc='<!doctype html><html><head><style>@page{size:4.1333in 6.1467in;margin:0}html,body{margin:0;padding:0}.pg{width:4.1333in;height:6.146in;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc(4.1333in + '+(2*eg)+'in);height:calc(6.146in + '+(2*eg)+'in);max-width:none;object-fit:fill;transform:'+tr+'}</style></head><body>'+imgs+'</body></html>';
     f.onload=function(){
       var im=f.contentDocument.images,left=im.length;
       function go(){
