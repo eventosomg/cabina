@@ -1243,8 +1243,12 @@ function fitRaw(img){
 }
 function resetBooth(){useNext();B.step='welcome';B.selfie=null;B.selfieHi=null;B.orient='auto';B.name='';B.message='';B.email='';B.drawing=null;B.final=null;B.video=null;B.saved=null;B.error='';clearTimeout(B.idle);clearInterval(B.tick);B.style=B.ev.styles[0]?B.ev.styles[0].key:null;renderBooth()}
 
+/* sin boton de aceptar: con un solo estilo arranca solo; con varios, al tocar el estilo. Si hay datos para escribir o hubo un error, queda el boton */
+var AUTO_SECS=4;
+function noOk(){var e=B.ev;return !B.error&&e.showName===false&&e.showMsg===false&&!e.askEmail}
+function goShot(){readOpts();if(isRaw())startRaw();else startGenerate()}
 function renderBooth(){
-  clearTimeout(B.idle);
+  clearTimeout(B.idle);clearTimeout(B.autoT);
   if(/^pb/.test(B.step)){renderPB();return}
   if(B.step==='aicam'){renderAiCam();return}
   /* en la cabina no hay pantalla de inicio: si hay un solo modo va directo a la camara */
@@ -1261,7 +1265,7 @@ function renderBooth(){
   }else if(B.step==='options'){
     h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(B.ev.logo)+'</div><button class="btn ghost sm" id="back">↩︎ Cambiar foto</button></div>'+
       '<div class="center" style="min-height:0;padding:0">'+(curFrame()?'<img class="rawprev" id="rawprev" alt="">':'<img class="selfie-prev" src="'+B.selfie+'" alt="">')+
-      (B.ev.styles.length<2?'':'<h2 style="margin-top:14px">Elegí tu estilo</h2>')+'</div>'+
+      (B.ev.styles.length<2?'':'<h2 style="margin-top:14px">'+(noOk()?'Tocá tu estilo':'Elegí tu estilo')+'</h2>')+'</div>'+
       (B.ev.styles.length<2?'':'<div class="styles">'+B.ev.styles.map(function(s){return '<div class="sty'+(s.ex?' hasex':'')+(s.key===B.style?' on':'')+'" data-style="'+s.key+'">'+(s.ex?'<img class="ex" src="'+s.ex+'" alt=""><span class="l">'+esc(s.label)+'</span>':'<span class="e">'+s.emoji+'</span>'+esc(s.label))+'</div>'}).join('')+'</div>')+
       (keepFmt()&&B.frameImg&&B.frameImgH?'<div class="row" style="justify-content:center;margin-top:12px"><span class="muted" style="align-self:center">Formato del marco:</span>'+[['auto','Automático'],['v','Vertical'],['h','Horizontal']].map(function(o){return '<button class="btn sm'+(B.orient===o[0]?'':' ghost')+'" data-or="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>':'')+
       ((B.ev.showName!==false||B.ev.showMsg!==false||B.ev.askEmail)?'<div class="card" style="margin-top:14px">'+
@@ -1269,7 +1273,8 @@ function renderBooth(){
       (B.ev.showMsg!==false?'<label class="f">Mensaje corto (opcional)</label><input type="text" id="message" maxlength="60" value="'+esc(B.message)+'" placeholder="Ej: ¡Felices 15!">':'')+
       (B.ev.askEmail?'<label class="f">Tu email (opcional, te mandamos el dibujo)</label><input type="email" id="email" value="'+esc(B.email)+'" placeholder="nombre@mail.com" autocapitalize="off">':'')+
       '</div>':'')+(B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
-      '<div class="center" style="min-height:0;padding:22px 0"><button class="btn big" id="go">'+(isRaw()?'📷 ¡Listo!':'🎨 ¡Dibujame!')+'</button></div></div>';
+      (!noOk()?'<div class="center" style="min-height:0;padding:22px 0"><button class="btn big" id="go">'+(isRaw()?'📷 ¡Listo!':'🎨 ¡Dibujame!')+'</button></div>':
+        B.ev.styles.length<2?'<div class="center" style="min-height:0;padding:22px 0"><h2>¡Mirá cómo saliste! 🎨</h2><div class="pbprog" style="width:min(420px,80vw)"><i id="autobar"></i></div></div>':'')+'</div>';
   }else if(B.step==='working'){
     h='<div class="center"><div class="spinner"></div><h2>Estamos preparando tu '+(isRaw()?'foto':'dibujo')+'</h2><div class="phrase" id="phrase"></div></div>';
   }else if(B.step==='playing'){
@@ -1298,6 +1303,11 @@ function renderBooth(){
   }
   swapApp(h,B.step);
   bindBooth();
+  var au=$('#autobar');
+  if(au&&B.step==='options'){
+    au.style.width='100%';void au.offsetWidth;au.style.transition='width '+AUTO_SECS+'s linear';au.style.width='0%';
+    B.autoT=setTimeout(function(){if(B.step==='options'&&$('#autobar'))goShot()},AUTO_SECS*1000);
+  }
   if(B.step==='result'&&B.saved&&IOS)hookSave($app,BOOT.ev);
   var ab=$('#aibar');if(ab&&B.step==='result'){ab.style.transition='none';ab.style.width=Math.min(100,B.aiD/Math.max(1,endSecs(B.ev)*10))+'%';void ab.offsetWidth;ab.style.transition='width '+B.aiD+'ms linear';ab.style.width='0%'}
 }
@@ -1411,10 +1421,10 @@ function bindBooth(){
   });
   var br=$('#brand');
   if(br&&B.mode==='kiosk'){var n=0,tt;br.addEventListener('click',function(){n++;clearTimeout(tt);tt=setTimeout(function(){n=0},1500);if(n>=5)leaveCabin()})}
-  $$('.sty').forEach(function(el){el.addEventListener('click',function(){readOpts();B.style=el.getAttribute('data-style');renderBooth()})});
+  $$('.sty').forEach(function(el){el.addEventListener('click',function(){readOpts();B.style=el.getAttribute('data-style');if(noOk())goShot();else renderBooth()})});
   $$('[data-or]').forEach(function(el){el.addEventListener('click',function(){readOpts();B.orient=el.getAttribute('data-or');renderBooth()})});
   var bk=$('#back');if(bk)bk.addEventListener('click',function(){readOpts();B.step='welcome';renderBooth()});
-  var go=$('#go');if(go)go.addEventListener('click',function(){readOpts();if(isRaw())startRaw();else startGenerate()});
+  var go=$('#go');if(go)go.addEventListener('click',goShot);
   var ag=$('#again');if(ag)ag.addEventListener('click',function(){resetBooth()});
   var ps=$('#pbstart');if(ps)ps.addEventListener('click',B.aiStrip?aiStripStart:pbBegin);
   var as=$('#aistart');if(as)as.addEventListener('click',function(){B.step='aicam';renderBooth()});
