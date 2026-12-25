@@ -1726,13 +1726,20 @@ function prnTest(){
   g.fillText('Prueba de centrado',620,60);
   printUrl(c.toDataURL('image/jpeg',0.95),1);
 }
+/* "llenar": usa el papel que tenga la impresora y estira la foto hasta los bordes (como el visor de fotos de Windows).
+   "fijo": hoja de 1240 x 1844 px a 300 dpi (medida real de la DNP) */
+function prnFit(){try{return localStorage.getItem('omg_prnfit')==='fijo'?'fijo':'llenar'}catch(e){return 'llenar'}}
+function prnDoc(u,n,fit,tr,eg){
+  var w=fit==='fijo'?'4.1333in':'100vw',h=fit==='fijo'?'6.146in':'100vh',imgs='';for(var i=0;i<n;i++)imgs+='<div class="pg"><img src="'+u+'"></div>';
+  return '<!doctype html><html><head><style>@page{'+(fit==='fijo'?'size:4.1333in 6.1467in;':'')+'margin:0}html,body{margin:0;padding:0}.pg{width:'+w+';height:'+h+';overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc('+w+' + '+(2*eg)+'in);height:calc('+h+' + '+(2*eg)+'in);max-width:none;object-fit:'+(fit==='fijo'?'fill':'cover')+';transform:'+tr+'}</style></head><body>'+imgs+'</body></html>';
+}
 function printNow(url,n,done){
   n=Math.max(1,Math.min(20,n||1));
   fetch(url).then(function(r){return r.blob()}).then(function(b){
     var u=URL.createObjectURL(b),f=document.createElement('iframe');
     f.style.cssText='position:fixed;left:-10000px;top:0;width:4.1333in;height:6.146in;border:0';
-    var ad=prnAdj(),tr='translate('+(ad.x/300)+'in,'+(ad.y/300)+'in)',eg=ad.e/300,imgs='';for(var i=0;i<n;i++)imgs+='<div class="pg"><img src="'+u+'"></div>';
-    f.srcdoc='<!doctype html><html><head><style>@page{size:4.1333in 6.1467in;margin:0}html,body{margin:0;padding:0}.pg{width:4.1333in;height:6.146in;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc(4.1333in + '+(2*eg)+'in);height:calc(6.146in + '+(2*eg)+'in);max-width:none;object-fit:fill;transform:'+tr+'}</style></head><body>'+imgs+'</body></html>';
+    var ad=prnAdj(),tr='translate('+(ad.x/300)+'in,'+(ad.y/300)+'in)',eg=ad.e/300;
+    f.srcdoc=prnDoc(u,n,prnFit(),tr,eg);
     f.onload=function(){
       var im=f.contentDocument.images,left=im.length;
       function go(){
@@ -2240,7 +2247,8 @@ function printPaneHtml(e){
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
     '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>'+
-    '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1240 × 1844): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Viene en 12 de fábrica (1 mm) (corrige el corrimiento de la DNP DS-RX1); si el equipo no lo necesita, poné 0.</p>'+
+    '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1240 × 1844): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Viene en 0.</p>'+
+    '<label class="f">Tamaño al imprimir</label><select id="f_prnfit"><option value="llenar"'+(prnFit()==='llenar'?' selected':'')+'>Ajustar a la hoja de la impresora (recomendado)</option><option value="fijo"'+(prnFit()==='fijo'?' selected':'')+'>Tamaño fijo DNP 1240 × 1844</option></select><p class="muted">“Ajustar” llena todo el papel que tenga configurado la impresora en Windows. Para la DNP, dejá el papel en (4x6).</p>'+
     '<div class="grid g2"><div><label class="f">Horizontal (px)</label><input type="number" id="f_prnx" step="2" value="'+prnAdj().x+'"></div><div><label class="f">Vertical (px)</label><input type="number" id="f_prny" step="2" value="'+prnAdj().y+'"></div></div>'+
     '<div class="grid g2"><div><label class="f">Agrandar la hoja extra (px por lado, normalmente 0)</label><input type="number" id="f_prne" step="2" min="0" max="60" value="'+prnAdj().e+'"></div><div></div></div><p class="muted">La DNP imprime un poquito más que 10 × 15 y recorta el sobrante. Si ves una rayita blanca en los bordes, subí este número de a 2 (la imagen se agranda por todos los lados). Si se corta demasiado del diseño, bajalo. Viene en 0 porque los diseños ya están en la medida real de la DNP (1240 × 1844).</p>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_prntest" type="button">🖨 Imprimir hoja de prueba</button>'+
@@ -2744,6 +2752,7 @@ function bindForm(){
   fh.onchange=function(){if(!fh.files[0])return;downscale(fh.files[0],1844,'image/png').then(function(d){A.frameHData=d;A.fs=A.fs||{};A.fs.h=null;frAuto('h',d);var p=$('#f_prevh');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)})};
   var rmh=$('#f_rmframeh');if(rmh)rmh.onclick=function(){A.frameHData=null;$('#f_prevh').style.display='none';toast('El marco horizontal se quita al guardar')};
   var rm=$('#f_rmframe');if(rm)rm.onclick=function(){A.frameData=null;var p=$('#f_prev');p.style.display='none';toast('El marco se quita al guardar')};
+  var pfit=$('#f_prnfit');if(pfit)pfit.onchange=function(){try{localStorage.setItem('omg_prnfit',pfit.value)}catch(e){}};
   var prx=$('#f_prnx'),pry=$('#f_prny'),pre=$('#f_prne');if(prx&&pry){var sv=function(){try{localStorage.setItem('omg_prn',JSON.stringify({x:+prx.value||0,y:+pry.value||0,e:pre?Math.max(0,+pre.value||0):0}))}catch(e){}};prx.oninput=sv;pry.oninput=sv;if(pre)pre.oninput=sv;$('#f_prntest').onclick=function(){prnTest()}}
   var pon=$('#f_printon');if(pon)pon.addEventListener('change',function(){var o=$('#f_printopts');if(o)o.style.display=pon.checked?'':'none'});
   if(A.editing&&A.editing.id){
