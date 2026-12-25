@@ -1841,6 +1841,8 @@ function pbCompose(){
   if(B.tiraImg)x.drawImage(B.tiraImg,0,0,620,1844);
   var sheet=mk(1240,1844),y=sheet.getContext('2d');
   y.fillStyle='#fff';y.fillRect(0,0,1240,1844);y.drawImage(strip,0,0);y.drawImage(strip,620,0);
+  /* la DNP imprime la segunda tira corrida a la derecha: se redibuja 24 px (2 mm) a la izquierda; la copia de abajo rellena el borde */
+  y.drawImage(strip,620-24,0);
   return {strip:strip.toDataURL('image/jpeg',0.93),sheet:sheet.toDataURL('image/jpeg',0.95)};
 }
 function pbPrint(n){printUrl(PB.sheetUrl,n)}
@@ -1900,7 +1902,7 @@ function prnDoc(u,n,fit,tr,eg){
   var w=fit==='fijo'?'4.1333in':'100vw',h=fit==='fijo'?'6.146in':'100vh',imgs='';for(var i=0;i<n;i++)imgs+='<div class="pg"><img src="'+u+'"></div>';
   return '<!doctype html><html><head><style>@page{'+(fit==='fijo'?'size:4.1333in 6.1467in;':'')+'margin:0}html,body{margin:0;padding:0}.pg{width:'+w+';height:'+h+';overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc('+w+' + '+(2*eg)+'in);height:calc('+h+' + '+(2*eg)+'in);max-width:none;object-fit:'+(fit==='fijo'?'fill':'cover')+';transform:'+tr+'}'+
     /* si la impresora toma el papel apaisado, la hoja vertical se gira sola */
-    '@media print and (orientation:landscape){.pg{position:relative}img{position:absolute;left:50%;top:50%;width:calc(100vh + '+(2*eg)+'in);height:calc(100vw + '+(2*eg)+'in);transform:translate(-50%,-50%) '+tr+' rotate(90deg)}}'+
+    '@media print and (orientation:landscape){.pg{position:relative}img{position:absolute;left:50%;top:50%;width:calc(100vh + '+(2*eg)+'in);height:calc(100vw + '+(2*eg)+'in);transform:translate(-50%,-50%) rotate(90deg) '+tr+'}}'+
     '</style></head><body>'+imgs+'</body></html>';
 }
 function printNow(url,n,done){
