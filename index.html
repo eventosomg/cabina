@@ -1905,8 +1905,44 @@ function prnDoc(u,n,fit,tr,eg){
     '@media print and (orientation:landscape){.pg{position:relative}img{position:absolute;left:50%;top:50%;width:calc(100vh + '+(2*eg)+'in);height:calc(100vw + '+(2*eg)+'in);transform:translate(-50%,-50%) rotate(90deg) '+tr+'}}'+
     '</style></head><body>'+imgs+'</body></html>';
 }
+/* ---- impresion directa: OMG Cabina.exe (Windows) recibe la hoja y la manda a la impresora sin ningun cartel.
+   El programa abre la app con ?pc=1; en los demas equipos no se busca nada ---- */
+var PC={url:'http://127.0.0.1:47615',name:null,bad:false};
+try{if(/[?&]pc=1\b/.test(location.search))localStorage.setItem('omg_pc','1')}catch(e){}
+function pcHas(){try{return localStorage.getItem('omg_pc')==='1'}catch(e){return false}}
+function pcSilent(){try{return localStorage.getItem('omg_prnsil')!=='0'}catch(e){return true}}
+function pcCheck(ms){
+  if(!pcHas())return Promise.resolve(false);
+  var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},ms||4000);
+  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.name=j.impresora||'';return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
+}
+function pcPrint(url,n){
+  var a=prnAdj();
+  return fetch(url).then(function(r){return r.blob()}).then(function(b){
+    return fetch(PC.url+'/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b});
+  }).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'No se pudo imprimir')});
+}
+function pcHtml(){
+  return '<h3 style="margin-top:14px">🖨️ Impresión directa (solo este equipo)</h3>'+(pcHas()?
+    '<label class="chk"><input type="checkbox" id="f_prnsil"'+(pcSilent()?' checked':'')+'> Ocultar el cuadro de diálogo de impresión</label><p class="muted" id="f_pcst">Buscando el programa…</p>':
+    '<p class="muted">Para imprimir sin que aparezca ningún cartel, abrí la app con el programa <b>OMG Cabina.exe</b> en Windows.</p>');
+}
+function pcBind(){
+  var c=$('#f_prnsil');if(!c)return;
+  c.onchange=function(){try{localStorage.setItem('omg_prnsil',c.checked?'1':'0')}catch(e){}};
+  pcCheck(15000).then(function(ok){var t=$('#f_pcst');if(t)t.textContent=ok?(PC.name?'✅ Conectado. Imprime en: '+PC.name+' (la predeterminada de Windows).':'⚠️ Conectado, pero Windows no tiene una impresora predeterminada.'):'⚠️ No encuentro el programa. Cerrá la app y abrila con OMG Cabina.exe. Si Chrome pide permiso para conectarse a este equipo, tocá Permitir.'});
+}
+/* al abrir: si Chrome pide permiso, que lo pida antes del evento y no en la primera foto */
+if(pcHas()&&pcSilent())setTimeout(function(){pcCheck(60000)},1500);
 function printNow(url,n,done){
   n=Math.max(1,Math.min(20,n||1));
+  if(!pcHas()||!pcSilent()){printBrowser(url,n,done);return}
+  pcCheck().then(function(ok){
+    if(!ok){printBrowser(url,n,done);return}
+    pcPrint(url,n).then(done,function(e){toast('Impresión directa: '+e.message);done()});
+  });
+}
+function printBrowser(url,n,done){
   fetch(url).then(function(r){return r.blob()}).then(function(b){
     var u=URL.createObjectURL(b),f=document.createElement('iframe');
     f.style.cssText='position:fixed;left:-10000px;top:0;width:4.1333in;height:6.146in;border:0';
@@ -2425,7 +2461,7 @@ function printPaneHtml(e){
   return '<label class="chk"><input type="checkbox" id="f_printon"'+(pon?' checked':'')+'> Este evento tiene impresión</label><p class="muted">Si lo desactivás, el invitado no ve el botón Imprimir, ni las copias, ni la hoja para imprimir.</p><div id="f_printopts" style="'+(pon?'':'display:none')+'"><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. La impresora se elige en la ventana de impresión del navegador.</p>'+
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
-    '<p class="muted">Para que imprima sin preguntar: abrí Chrome con la opción --kiosk-printing y dejá la impresora de las hojas como predeterminada.</p>'+
+    pcHtml()+'<p class="muted">Sale en la impresora que esté como predeterminada en Windows, con el papel que tenga configurado.</p>'+
     '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1240 × 1844): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Viene en 0.</p>'+
     '<label class="f">Tamaño al imprimir</label><select id="f_prnfit"><option value="llenar"'+(prnFit()==='llenar'?' selected':'')+'>Ajustar a la hoja de la impresora (recomendado)</option><option value="fijo"'+(prnFit()==='fijo'?' selected':'')+'>Tamaño fijo DNP 1240 × 1844</option></select><p class="muted">“Ajustar” llena todo el papel que tenga configurado la impresora en Windows. Para la DNP, dejá el papel en (4x6).</p>'+
     '<div class="grid g2"><div><label class="f">Horizontal (px)</label><input type="number" id="f_prnx" step="2" value="'+prnAdj().x+'"></div><div><label class="f">Vertical (px)</label><input type="number" id="f_prny" step="2" value="'+prnAdj().y+'"></div></div>'+
@@ -2979,7 +3015,7 @@ function bindForm(){
     api('sendTestMail',A.token,to,{id:(A.editing&&A.editing.id)||'',name:$('#f_name').value.trim(),aiOn:$('#f_aion').checked,styles:$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value}),pbLayout:layoutVal(),mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim()})
       .then(function(){msg.innerHTML='<div class="ok">📧 Listo, revisá tu bandeja (y el spam)</div>'}).catch(function(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>'}).then(function(){mt.disabled=false;mt.textContent='📧 Enviar mail de prueba'});
   };
-  galInit();cfxInit();accBind();cabBind();
+  galInit();cfxInit();accBind();cabBind();pcBind();
   $('#f_cancel').onclick=function(){A.tab='events';renderAdmin()};
   $('#f_save').onclick=function(){
     var b=$('#f_save'),styles=$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value});
