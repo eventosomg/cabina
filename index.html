@@ -65,7 +65,7 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 @media(max-width:700px){.camlay{display:block}.camlay .campv{position:fixed;left:0;right:0;top:0;width:auto;border-radius:0 0 14px 14px;padding:6px 0;text-align:center}.camlay .campv video{width:auto!important;max-width:56%;max-height:26vh}.camlay .camctl{margin-right:0;padding-top:calc(26vh + 34px)}}
 @media(max-width:700px){.camlay{flex-direction:column-reverse}.camlay .campv{flex:none;width:100%;top:0;padding:8px 0;background:rgba(18,10,36,.94);border-radius:0 0 14px 14px;text-align:center}.camlay .campv video{width:auto!important;max-width:60%;max-height:30vh}}
 .scrin{animation:scrin .55s cubic-bezier(.22,.8,.3,1) backwards}
-@keyframes scrin{from{opacity:0;transform:translateY(14px) scale(.99);filter:blur(4px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes scrin{from{opacity:0;transform:translateY(-14px) scale(.99);filter:blur(4px)}to{opacity:1;transform:none;filter:blur(0)}}
 .scrghost{position:fixed;z-index:50;overflow:hidden;pointer-events:none;animation:scrout .45s ease forwards}
 @keyframes scrout{from{opacity:1;filter:blur(0)}to{opacity:0;filter:blur(6px);transform:scale(1.01)}}
 .pgal img.fx{opacity:0;transform:scale(.96);transition:opacity .7s ease,transform .7s cubic-bezier(.22,.8,.3,1)}
@@ -1898,7 +1898,10 @@ function prnTest(){
 function prnFit(){try{return localStorage.getItem('omg_prnfit')==='fijo'?'fijo':'llenar'}catch(e){return 'llenar'}}
 function prnDoc(u,n,fit,tr,eg){
   var w=fit==='fijo'?'4.1333in':'100vw',h=fit==='fijo'?'6.146in':'100vh',imgs='';for(var i=0;i<n;i++)imgs+='<div class="pg"><img src="'+u+'"></div>';
-  return '<!doctype html><html><head><style>@page{'+(fit==='fijo'?'size:4.1333in 6.1467in;':'')+'margin:0}html,body{margin:0;padding:0}.pg{width:'+w+';height:'+h+';overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc('+w+' + '+(2*eg)+'in);height:calc('+h+' + '+(2*eg)+'in);max-width:none;object-fit:'+(fit==='fijo'?'fill':'cover')+';transform:'+tr+'}</style></head><body>'+imgs+'</body></html>';
+  return '<!doctype html><html><head><style>@page{'+(fit==='fijo'?'size:4.1333in 6.1467in;':'')+'margin:0}html,body{margin:0;padding:0}.pg{width:'+w+';height:'+h+';overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc('+w+' + '+(2*eg)+'in);height:calc('+h+' + '+(2*eg)+'in);max-width:none;object-fit:'+(fit==='fijo'?'fill':'cover')+';transform:'+tr+'}'+
+    /* si la impresora toma el papel apaisado, la hoja vertical se gira sola */
+    '@media print and (orientation:landscape){.pg{position:relative}img{position:absolute;left:50%;top:50%;width:calc(100vh + '+(2*eg)+'in);height:calc(100vw + '+(2*eg)+'in);transform:translate(-50%,-50%) '+tr+' rotate(90deg)}}'+
+    '</style></head><body>'+imgs+'</body></html>';
 }
 function printNow(url,n,done){
   n=Math.max(1,Math.min(20,n||1));
