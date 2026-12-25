@@ -2061,6 +2061,12 @@ function bootGal(){
   setInterval(refresh,30000);
   window.addEventListener('resize',function(){var b=$('#ggrid');if(b&&cur&&+b.getAttribute('data-n')!==galCols((cur.gal||{}).cols))grid()});
 }
+/* el video se reproduce directo: el visor de Drive dice "procesando" con archivos recien subidos (queda de respaldo) */
+function dlVideo(evId,fileId){
+  var v=$('#dlvid');if(!v)return;
+  function drive(){if(!v.parentNode)return;var f=document.createElement('iframe');f.src='https://drive.google.com/file/d/'+fileId+'/preview';f.allow='autoplay';f.style.cssText='width:min(92vw,420px);height:min(70vh,560px);border:0;border-radius:16px;background:#000';v.parentNode.replaceChild(f,v)}
+  prepFile(evId,fileId).then(function(file){v.onerror=drive;v.src=URL.createObjectURL(file);var p=v.play();if(p&&p.catch)p.catch(function(){})}).catch(drive);
+}
 function bootDl(){
   $app.innerHTML='<div class="center"><div class="spinner"></div></div>';
   var tries=0;
@@ -2072,10 +2078,11 @@ function bootDl(){
       '<img class="final" src="'+thumbUrl(p.imageId,1400)+'" alt="Tu dibujo">'+
       '<div class="row" style="justify-content:center;margin:18px 0"><a class="btn dlfb"'+((IOS&&canShareFiles())?' style="display:none"':'')+' href="'+dlUrl(p.imageId)+'" target="_top">📲 Guardar en fotos</a>'+(p.videoId?'<a class="btn ghost dlfb"'+((IOS&&canShareFiles())?' style="display:none"':'')+' href="'+dlUrl(p.videoId)+'" target="_top">🎬 Descargar video</a>':'')+'</div>'+
       '<div class="row" style="justify-content:center;margin:0 0 18px">'+saveBtnHtml(p.imageId,'Guardar en Fotos')+(p.videoId?saveBtnHtml(p.videoId,'Guardar video en Fotos','ghost'):'')+'</div>'+
-      (p.videoId?'<iframe src="https://drive.google.com/file/d/'+p.videoId+'/preview" style="width:min(92vw,420px);height:min(70vh,560px);border:0;border-radius:16px;background:#000" allow="autoplay"></iframe>':'')+
+      (p.videoId?'<video id="dlvid" controls autoplay muted loop playsinline poster="'+thumbUrl(p.imageId,800)+'" style="width:min(92vw,420px);max-height:70vh;border-radius:16px;background:#000"></video>':'')+
       ((g.on!==false&&g.showAll!==false)?'<div class="row" style="justify-content:center;margin:14px 0 0"><a class="btn ghost" href="'+prettyUrl('gal',{id:BOOT.ev,slug:g.slug})+'" target="_top">🖼️ '+esc(g.btnText||'Ver toda la galería')+'</a></div>':'')+
       '<p class="muted" style="margin-top:14px">También podés mantener apretada la foto y elegir “Agregar a Fotos”.</p></div>','dl');
     hookSave($app,BOOT.ev);
+    if(p.videoId)dlVideo(BOOT.ev,p.videoId);
   }).catch(function(e){
     if(/No encontramos/i.test(e.message)&&tries<60){tries++;$app.innerHTML='<div class="center"><div class="spinner"></div><h2>Estamos subiendo tu foto…</h2><p class="muted">Es cuestión de unos segundos. Esta pantalla se actualiza sola.</p></div>';setTimeout(load,3000);return}
     $app.innerHTML='<div class="center"><div class="err">'+esc(e.message)+'</div></div>'});
