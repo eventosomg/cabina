@@ -246,7 +246,7 @@ function isDevErr(e){return /no está habilitado/i.test((e&&e.message)||'')}
 function api(fn){
   var args=[].slice.call(arguments,1);
   /* las operaciones que gastan credito o guardan fotos llevan la llave del equipo */
-  if(fn==='generateImage')args[6]=getDk();
+  if(fn==='generateImage'){var fcs=args[6];args[6]=getDk();if(fcs)args[7]=fcs}
   else if(fn==='pbEnhance'){if(args[3]===undefined)args[3]='';args[4]=getDk()}
   else if(fn==='savePhoto'&&args[1])args[1].dk=getDk();
   if(BOOT.api){
@@ -1223,6 +1223,7 @@ function useNext(){
   if(ev.camfx)cfxSeed(ev.camfx);
   B.ev=ev;B.half=!!(ev.pbLayout==='frame'&&ev.frameSize==='half');B.aiStrip=!!(ev.ai&&ev.pbLayout==='strip');B.pbOn=B.aiStrip||ev.styles.some(function(s){return s.pb});ev.styles=ev.styles.filter(function(s){return !s.pb});B.style=ev.styles[0]?ev.styles[0].key:null;
   B.frameImg=n.f;B.frameImgH=n.h;B.tiraImg=n.t;
+  if(ev.ai&&!B.aiStrip)setTimeout(function(){faceLoad().catch(function(){})},1500);
 }
 function boothIdle(){
   if($('#pinbox')||$('.albov'))return false;
@@ -1322,6 +1323,53 @@ function dlOn(){return !(B.ev&&B.ev.dlOn===false)}
 function endWait(ai){return endSecs(B.ev)>0&&(qrOn()||!!(ai&&dlOn()))}
 function kQr(txt){return '<div class="kqr"><div class="qr">'+qrSvg(B.dlu)+'</div><p>'+txt+'</p></div>'}
 function guestUrl(){return prettyUrl('guest',B.ev||{id:BOOT.ev})}
+/* ---- zoom a las caras: antes de mandar la foto a la IA se buscan las caras, se recorta alrededor de las personas
+   y se arma una hoja con el primer plano de cada una. Si algo falla o tarda, se manda la foto entera ---- */
+var FACE={p:null,base:'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/',sri:'sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA'};
+function faceLoad(){
+  if(FACE.p)return FACE.p;
+  FACE.p=new Promise(function(ok,no){
+    if(window.faceapi){ok();return}
+    var s=document.createElement('script');s.src=FACE.base+'dist/face-api.js';s.crossOrigin='anonymous';s.integrity=FACE.sri;s.onload=ok;s.onerror=function(){no(new Error('sin detector'))};document.head.appendChild(s);
+  }).then(function(){return faceapi.nets.tinyFaceDetector.loadFromUri(FACE.base+'model')})
+    .then(function(){return faceapi.detectAllFaces(mk(64,64),new faceapi.TinyFaceDetectorOptions({inputSize:416}))});
+  FACE.p.catch(function(){FACE.p=null});
+  return FACE.p;
+}
+function faceFind(cv){
+  var W=cv.width,H=cv.height,out=[];
+  function run(sz){return faceapi.detectAllFaces(cv,new faceapi.TinyFaceDetectorOptions({inputSize:sz,scoreThreshold:.62})).then(function(l){
+    l.forEach(function(d){var b=d.box,o={x:b.x,y:b.y,w:b.width,h:b.height,s:d.score};
+      if(out.some(function(q){var ix=Math.min(q.x+q.w,o.x+o.w)-Math.max(q.x,o.x),iy=Math.min(q.y+q.h,o.y+o.h)-Math.max(q.y,o.y);return ix>0&&iy>0&&ix*iy>.3*Math.min(q.w*q.h,o.w*o.h)}))return;
+      out.push(o)})})}
+  return run(1024).then(function(){return run(416)}).then(function(){
+    var mx=Math.max.apply(null,out.map(function(o){return o.w}).concat(0));
+    /* la gente chiquita del fondo no cuenta */
+    return out.filter(function(o){return o.w>=mx*.4}).sort(function(a,b){return a.x-b.x}).slice(0,9);
+  });
+}
+/* src: imagen en la mejor calidad. Devuelve {img, faces, n} */
+function facePrep(src,q){
+  var im,plain=function(){return {img:q.plain,faces:null,n:0}};
+  var work=loadImg(src).then(function(i){im=i;return faceLoad()}).then(function(){
+    var c=mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);
+    return faceFind(c).then(function(f){
+      if(!f.length)return plain();
+      var W=c.width,H=c.height,x0=W,y0=H,x1=0,y1=0;
+      f.forEach(function(o){x0=Math.min(x0,o.x-o.w*1.6);x1=Math.max(x1,o.x+o.w*2.6);y0=Math.min(y0,o.y-o.h*1.1);y1=Math.max(y1,o.y+o.h*8.6)});
+      x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(W,Math.ceil(x1));y1=Math.min(H,Math.ceil(y1));
+      var w=x1-x0,h=y1-y0,s=Math.min(1,1600/Math.max(w,h)),a=mk(Math.round(w*s),Math.round(h*s)),ax=a.getContext('2d');
+      ax.imageSmoothingQuality='high';ax.drawImage(c,x0,y0,w,h,0,0,a.width,a.height);
+      var n=f.length,cols=n<4?n:n===4?2:3,rows=Math.ceil(n/cols),Z=n===1?768:n<5?512:400,g=8,b=mk(cols*Z+(cols+1)*g,rows*Z+(rows+1)*g),bx=b.getContext('2d');
+      bx.fillStyle='#fff';bx.fillRect(0,0,b.width,b.height);bx.imageSmoothingQuality='high';
+      f.forEach(function(o,i){
+        var d=Math.min(Math.max(o.w,o.h)*1.75,W,H),sx=Math.max(0,Math.min(W-d,o.x+o.w/2-d/2)),sy=Math.max(0,Math.min(H-d,o.y+o.h*.42-d/2));
+        bx.drawImage(c,sx,sy,d,d,g+(i%cols)*(Z+g),g+Math.floor(i/cols)*(Z+g),Z,Z)});
+      return {img:a.toDataURL('image/jpeg',.92),faces:b.toDataURL('image/jpeg',.9),n:n};
+    });
+  }).catch(function(){return plain()});
+  return Promise.race([work,new Promise(function(r){setTimeout(function(){r(plain())},q.ms||9000)})]);
+}
 function genSize(){
   var F=curFrame();if(F){var ar=F.naturalWidth/F.naturalHeight;if(ar<0.8)return '1024x1536';if(ar>1.25)return '1536x1024';return '1024x1024'}
   if(keepFmt()&&B.rawW&&B.rawH){var rr=B.rawW/B.rawH;if(rr<0.8)return '1024x1536';if(rr>1.25)return '1536x1024';return '1024x1024'}
@@ -1541,7 +1589,7 @@ function startGenerate(){
   var i=0,ph=$('#phrase');
   if(ph)ph.textContent=PHRASES[0];
   B.tick=setInterval(function(){i++;var p=$('#phrase');if(p)p.textContent=PHRASES[i%PHRASES.length]},3500);
-  apiR(3,'generateImage',BOOT.ev,B.style,B.name,B.message,B.selfie,genSize()).then(function(url){
+  (keepFmt()?Promise.resolve({img:B.selfie,faces:null}):facePrep(B.selfieHi||B.selfie,{plain:B.selfie})).then(function(z){return apiR(3,'generateImage',BOOT.ev,B.style,B.name,B.message,z.img,genSize(),z.faces)}).then(function(url){
     clearInterval(B.tick);B.drawing=url;return loadImg(url);
   }).then(function(img){return keepFmt()?fitRaw(img):img}).then(function(img){playAndSave(img)}).catch(function(e){
     clearInterval(B.tick);B.step='options';B.error=e.message;renderBooth();
@@ -2958,16 +3006,19 @@ function aiPhotoBind(){
     var f=$('#ap_file').files[0];if(!f){toast('Elegí una foto primero');return}
     var sty=$('#ap_sty').value,wantVideo=$('#f_video').checked&&layoutVal()==='frame',msg=$('#ap_msg'),out=$('#ap_out'),cv=$('#ap_cv'),photo;
     go.disabled=true;out.innerHTML='';cv.style.display='none';msg.textContent='Preparando la foto…';
-    Promise.all([api('getEvent',id),downscale(f,1600,'image/jpeg',0.92)]).then(function(r){
-      var ev=r[0];photo=r[1];
+    var hiP;Promise.all([api('getEvent',id),downscale(f,1600,'image/jpeg',0.92),downscale(f,3200,'image/jpeg',0.93)]).then(function(r){
+      var ev=r[0];photo=r[1];hiP=r[2];
       var strip=ev.pbLayout==='strip';
       B.mode='admin';B.ev=ev;B.half=!!(!strip&&ev.frameSize==='half');B.aiStrip=false;B.pbOn=false;
       ev.styles=ev.styles.filter(function(s){return !s.pb});B.style=sty;B.orient='auto';
       return Promise.all([loadImg(photo),!strip&&ev.frame?loadImg(ev.frame):null,!strip&&ev.frameH?loadImg(ev.frameH):null,loadFonts()]);
     }).then(function(r){
       B.rawW=r[0].naturalWidth;B.rawH=r[0].naturalHeight;B.frameImg=r[1];B.frameImgH=r[2];
-      msg.textContent='Dibujando con IA… puede tardar un minuto. No cierres esta pantalla.';
-      return apiR(3,'generateImage',id,sty,'','',photo,genSize());
+      if(keepFmt())return {img:photo,faces:null};
+      msg.textContent='Buscando las caras…';return facePrep(hiP,{plain:photo,ms:20000});
+    }).then(function(z){
+      msg.textContent=(z.n?'Encontré '+z.n+(z.n===1?' cara':' caras')+'. ':'')+'Dibujando con IA… puede tardar un minuto. No cierres esta pantalla.';
+      return apiR(3,'generateImage',id,sty,'','',z.img,genSize(),z.faces);
     }).then(loadImg).then(function(img){return keepFmt()?fitRaw(img):img}).then(function(img){
       if(!wantVideo)return {img:img,video:null};
       msg.textContent='Grabando el video del dibujo…';
