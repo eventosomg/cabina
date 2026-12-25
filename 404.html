@@ -1122,18 +1122,8 @@ function loadBooth(){
     return evPrep(raw).then(function(n){B.next=n;if(!B.gated&&boothIdle()){pbStopCam();resetBooth()}});
   })}).catch(function(e){first.then(function(){if(shown===null)fail(e)})});
 }
-/* cabina 2, 3...: usa los mismos disenos y la misma galeria, con su modo y sus opciones (?c=N en el link) */
-var CAB_MODES=[['strip','📸 Tira de 3 fotos'],['ia','🎨 Artist Booth (dibujo con IA)'],['stripia','✨ Tira de 3 con IA'],['foto','🖼️ Foto única'],['half','🖼️ 2 fotos en 10×15']];
-function applyCab(ev){
-  var c=(ev.cabins||[])[(BOOT.c||1)-2];if(!c)return ev;
-  var ia=c.mode==='ia'||c.mode==='stripia',strip=c.mode==='strip'||c.mode==='stripia';
-  ev.pbLayout=strip?'strip':'frame';ev.frameSize=c.mode==='half'?'half':'free';ev.ai=ia;
-  ev.styles=ia?(ev.aiStyles||[]):(ev.rawStyles||[]).filter(function(s){return s.key===(strip?'photobooth':'foto')});
-  ev.pb=ev.pb||{};ev.pb.print=c.print;ev.pb.auto=c.print&&c.auto;ev.redoOn=c.redo;ev.qrOn=c.qr;ev.dlOn=c.dl;
-  return ev;
-}
 function evPrep(raw){
-  var ev=applyCab(JSON.parse(JSON.stringify(raw)));
+  var ev=JSON.parse(JSON.stringify(raw));
   return Promise.all([ev.frame?loadImg(ev.frame):null,ev.frameH?loadImg(ev.frameH):null,loadFonts(ev.sigFont),ev.tira?loadImg(ev.tira):null]).then(function(r){return {ev:ev,f:r[0],h:r[1],t:r[3]}});
 }
 function useNext(){
@@ -2068,7 +2058,51 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 function toLocalInput(iso){if(!iso)return '';var d=new Date(iso);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 function localToIso(v){return v?new Date(v).toISOString():''}
 function prettyUrl(v,ev){if(BOOT.api&&ev&&ev.slug)return BOOT.base+ev.slug+(v==='kiosk'?'/cabina':v==='gal'?'/galeria':'');return BOOT.base+'?v='+v+'&ev='+(ev&&ev.id)}
-function linkFor(v,id){var e=evById(id);return e?prettyUrl(v,e):BOOT.base+'?v='+v+'&ev='+id}
+function cabUrl(e,n){var u=prettyUrl('kiosk',e);return n>1?u+(u.indexOf('?')>=0?'&':'?')+'c='+n:u}
+function cabNum(p,id){var i=(p.cabins||[]).map(function(c){return c.id}).indexOf(id);return i<0?1:i+2}
+/* editor: elegir que cabina se esta configurando */
+function cabBarHtml(e){
+  var p=e.cabinOf?evById(e.cabinOf):e;
+  if(!p||!(p.cabins||[]).length)return '';
+  var l=[{id:p.id,name:p.cab1Name||'Cabina 1'}].concat(p.cabins.filter(function(c){return c.id}));
+  return '<p class="muted" style="margin:10px 0 6px">Estás configurando:</p><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">'+l.map(function(c){return '<button type="button" class="btn sm'+(c.id===e.id?'':' ghost')+'" style="flex:0 0 auto" data-cabgo="'+c.id+'">'+esc(c.name)+'</button>'}).join('')+'</div>';
+}
+function cabPaneHtml(e){
+  A.cab1=e.cab1Name||'';
+  A.cabs=(e.cabins||[]).map(function(c){return {id:c.id,name:c.name}});
+  var n=A.cabs.length+1,o='',i;for(i=1;i<=8;i++)o+='<option value="'+i+'"'+(i===n?' selected':'')+'>'+i+(i===1?' cabina':' cabinas')+'</option>';
+  return '<label class="f">Cantidad de cabinas en este evento</label><select id="f_ncab">'+o+'</select><div id="f_cabs"></div>';
+}
+function cabRender(){
+  var box=$('#f_cabs');if(!box)return;
+  box.innerHTML=!A.cabs.length?'':'<p class="muted">Cada cabina tiene sus propias pestañas Foto, IA y Entrega. Comparten los datos del evento y la galería. Las nuevas arrancan como copia de la Cabina 1: guardá y después elegí arriba cuál configurar.</p>'+
+    '<label class="f">Nombre de la cabina 1</label><input type="text" maxlength="30" id="f_cab1" value="'+esc(A.cab1||'')+'" placeholder="Ej: iPad Artist Booth">'+
+    A.cabs.map(function(c,i){return '<label class="f">Nombre de la cabina '+(i+2)+'</label><input type="text" maxlength="30" data-cabn="'+i+'" value="'+esc(c.name)+'" placeholder="Ej: Photobus">'}).join('');
+  var c1=$('#f_cab1');if(c1)c1.oninput=function(){A.cab1=c1.value};
+  $$('[data-cabn]').forEach(function(el){el.oninput=function(){A.cabs[+el.dataset.cabn].name=el.value}});
+}
+function cabBind(){
+  $$('[data-cabgo]').forEach(function(b){b.onclick=function(){
+    var id=b.dataset.cabgo;if(A.editing&&id===A.editing.id)return;
+    if(A.touched&&!confirm('Hay cambios sin guardar en esta cabina. ¿Cambiar igual?'))return;
+    adminAct('edit',id);
+  }});
+  var s=$('#f_ncab');if(!s)return;
+  s.onchange=function(){var n=+s.value-1;while(A.cabs.length<n)A.cabs.push({name:'Cabina '+(A.cabs.length+2)});A.cabs.length=n;cabRender()};
+  cabRender();
+}
+/* "Abrir cabina" en un evento con varias: primero pregunta cual */
+document.addEventListener('click',function(ev){
+  var a=ev.target.closest&&ev.target.closest('a[data-kiosk]');if(!a)return;
+  var e=evById(a.dataset.kiosk);if(!e||!(e.cabins||[]).length)return;
+  ev.preventDefault();
+  var d=document.createElement('div');d.className='calbg';
+  var names=[e.cab1Name||'Cabina 1'].concat(e.cabins.map(function(c){return c.name}));
+  d.innerHTML='<div class="cal" style="text-align:center"><h3 style="margin-top:0">¿Qué cabina es este equipo?</h3>'+names.map(function(n,i){return '<a class="btn" style="display:block;margin-bottom:8px" href="'+cabUrl(e,i+1)+'" target="_top">'+esc(n)+'</a>'}).join('')+'<button type="button">Cancelar</button></div>';
+  d.onclick=function(x){if(x.target===d||x.target.tagName==='BUTTON')d.remove()};
+  document.body.appendChild(d);
+});
+function linkFor(v,id){var e=evById(id);if(e&&e.cabinOf&&v==='kiosk'){var p=evById(e.cabinOf);if(p)return cabUrl(p,cabNum(p,id))}return e?prettyUrl(v,e):BOOT.base+'?v='+v+'&ev='+id}
 
 function camPrevStop(){if(A.camStream){A.camStream.getTracks().forEach(function(t){t.stop()});A.camStream=null}}
 function renderAdmin(){
@@ -2153,63 +2187,20 @@ function accBind(){
 /* medidas reales con las que trabaja la app (hoja DNP 1240 x 1844): si cambian, se cambian aca */
 var SIZES={strip:[['Tira','620 × 1844']],frame:[['Vertical','1240 × 1844'],['Horizontal','1844 × 1240']],half:[['Vertical','922 × 1240'],['Horizontal','1240 × 922']]};
 var SIZES_T={strip:'Entran 2 tiras por hoja 10×15.',frame:'Ocupa la hoja 10×15 entera.',half:'Entran 2 fotos por hoja 10×15.'};
-var CAB_OPTS=[['print','Tiene impresión'],['auto','Imprimir solo al terminar'],['redo','Permitir repetir las fotos'],['qr','Mostrar el QR para descargar'],['dl','Mostrar los botones de descarga']];
-function cabNew(i){return {name:'Cabina '+(i+2),mode:'ia',print:true,auto:false,redo:true,qr:true,dl:true}}
-function cabUrl(e,n){var u=prettyUrl('kiosk',e);return n>1?u+(u.indexOf('?')>=0?'&':'?')+'c='+n:u}
-function cabPaneHtml(e){
-  A.cabs=JSON.parse(JSON.stringify(e.cabins||[]));
-  var n=A.cabs.length+1,o='',i;for(i=1;i<=8;i++)o+='<option value="'+i+'"'+(i===n?' selected':'')+'>'+i+(i===1?' cabina':' cabinas')+'</option>';
-  return '<label class="f">Cantidad de cabinas en este evento</label><select id="f_ncab">'+o+'</select><div id="f_cabs"></div>';
-}
-function cabRender(){
-  var box=$('#f_cabs');if(!box)return;var e=A.editing||{},saved=(e.cabins||[]).length;
-  if(!A.cabs.length){box.innerHTML='';return}
-  var link=function(n){return !(e.id&&e.slug)||n>saved+1?'<p class="muted" style="margin:6px 0 0">Guardá el evento para tener su link.</p>':'<div class="row" style="margin-top:8px"><button type="button" class="btn sm ghost" data-cablink="'+n+'">🔗 Copiar link</button><a class="btn sm" href="'+cabUrl(e,n)+'" target="_top">📱 Abrir</a></div>'};
-  box.innerHTML='<p class="muted">Todas suben a la <b>misma galería</b>. Usan los diseños de la pestaña Foto y los estilos de la pestaña IA.</p>'+
-    '<div class="card" style="margin:10px 0"><h3 style="margin:0">Cabina 1</h3><p class="muted" style="margin:6px 0 0">Es la que configurás en las pestañas Foto, IA y Entrega.</p>'+link(1)+'</div>'+
-    A.cabs.map(function(c,i){return '<div class="card" style="margin:10px 0"><h3 style="margin:0">Cabina '+(i+2)+'</h3>'+
-      '<label class="f">Nombre</label><input type="text" maxlength="30" data-cab="'+i+'" data-k="name" value="'+esc(c.name)+'" placeholder="Ej: Photobus">'+
-      '<label class="f">Qué hace</label><select data-cab="'+i+'" data-k="mode">'+CAB_MODES.map(function(m){return '<option value="'+m[0]+'"'+(m[0]===c.mode?' selected':'')+'>'+m[1]+'</option>'}).join('')+'</select>'+
-      CAB_OPTS.map(function(o){return '<label class="chk"'+(o[0]==='auto'&&!c.print?' style="display:none"':'')+'><input type="checkbox" data-cab="'+i+'" data-k="'+o[0]+'"'+(c[o[0]]?' checked':'')+'> '+o[1]+'</label>'}).join('')+
-      link(i+2)+'</div>'}).join('');
-  $$('[data-cab]').forEach(function(el){
-    var up=function(){var c=A.cabs[+el.dataset.cab],k=el.dataset.k;c[k]=el.type==='checkbox'?el.checked:el.value;if(k==='mode')applyMode();if(k==='print')cabRender()};
-    el.oninput=up;el.onchange=up;
-  });
-  $$('[data-cablink]').forEach(function(el){el.onclick=function(){var u=cabUrl(e,+el.dataset.cablink);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast('Link copiado ✓')}).catch(function(){prompt('Copiá el link',u)})}});
-}
-function cabBind(){
-  var s=$('#f_ncab');if(!s)return;
-  s.onchange=function(){var n=+s.value-1;while(A.cabs.length<n)A.cabs.push(cabNew(A.cabs.length));A.cabs.length=n;cabRender();applyMode()};
-  cabRender();
-}
-function cabHas(list){return (A.cabs||[]).some(function(c){return list.indexOf(c.mode)>=0})}
-/* "Abrir cabina" en un evento con varias: primero pregunta cual */
-document.addEventListener('click',function(ev){
-  var a=ev.target.closest&&ev.target.closest('a[data-kiosk]');if(!a)return;
-  var e=evById(a.dataset.kiosk);if(!e||!(e.cabins||[]).length)return;
-  ev.preventDefault();
-  var d=document.createElement('div');d.className='calbg';
-  var names=['Cabina 1'].concat(e.cabins.map(function(c){return c.name}));
-  d.innerHTML='<div class="cal" style="text-align:center"><h3 style="margin-top:0">¿Qué cabina es este equipo?</h3>'+names.map(function(n,i){return '<a class="btn" style="display:block;margin-bottom:8px" href="'+cabUrl(e,i+1)+'" target="_top">'+esc(n)+'</a>'}).join('')+'<button type="button">Cancelar</button></div>';
-  d.onclick=function(x){if(x.target===d||x.target.tagName==='BUTTON')d.remove()};
-  document.body.appendChild(d);
-});
 function applyMode(){
   var l=layoutVal(),half=$('#f_layout').value==='half',ai=$('#f_aion').checked;
   var fk=$('#f_layout').value,sz=SIZES[fk],bx=$('#f_sizes');
   if(bx)bx.innerHTML='<b>📐 Medidas para armar el diseño (PNG)</b>'+sz.map(function(x){return '<div style="margin-top:6px">'+x[0]+': <b>'+x[1]+' px</b></div>'}).join('')+'<p class="muted" style="margin:8px 0 0">'+SIZES_T[fk]+' No pongas textos ni logos pegados al borde: la impresora recorta un poquito.</p>';
   if(sz[1]){if($('#f_szv'))$('#f_szv').textContent=sz[0][1];if($('#f_szh'))$('#f_szh').textContent=sz[1][1]}
   var hh=$('#mk_halfhint'),tw=$('#mk_twinw');if(hh)hh.style.display=half?'':'none';if(tw)tw.style.display=half?'':'none';
-  var mt2=$('#mk_times');var sS=l==='strip'||cabHas(['strip','stripia']),sF=l==='frame'||cabHas(['ia','foto','half']),sA=ai||cabHas(['ia','stripia']);
-  if(mt2)mt2.style.display=sS?'':'none';
+  var mt2=$('#mk_times');if(mt2)mt2.style.display=l==='strip'?'':'none';
   var ms=$('#mk_strip'),mf=$('#mk_frame'),ab=$('#ai_box'),vw=$('#f_videow'),cb=$('#ai_custom'),pc=$('#f_stypers');
-  if(ms)ms.style.display=sS?'':'none';
-  if(mf)mf.style.display=sF?'':'none';
-  if(ab)ab.style.display=sA?'':'none';
-  if(vw)vw.style.display=sF?'':'none';
+  if(ms)ms.style.display=l==='strip'?'':'none';
+  if(mf)mf.style.display=l==='frame'?'':'none';
+  if(ab)ab.style.display=ai?'':'none';
+  if(vw)vw.style.display=l==='frame'?'':'none';
   if(cb&&pc)cb.style.display=pc.checked?'':'none';
-  var show={ej:sA},sw=$('#f_sigw');if(sw)sw.style.display=sF?'':'none';
+  var show={ej:ai},sw=$('#f_sigw');if(sw)sw.style.display=l==='frame'?'':'none';
   $$('.stab[data-pg="f"]').forEach(function(t){var k=t.getAttribute('data-pk');t.style.display=(k in show&&!show[k])?'none':''});
   if(TABST.f in show&&!show[TABST.f]){TABST.f='datos';$$('.stab[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pk')==='datos')});$$('.pane[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')==='datos')})}
 }
@@ -2392,7 +2383,6 @@ function galPaneHtml(e){
   var g=e.gal||{},cc=!!(g.bg||g.text||g.accent),opt=function(v,t,c){return '<option value="'+v+'"'+(c?' selected':'')+'>'+t+'</option>'};
   return '<p class="muted">Es el álbum que ven los invitados al escanear el QR de la foto o el QR de la galería. Todo se guarda por evento.</p>'+
     '<label class="chk"><input type="checkbox" id="g_on"'+(g.on!==false?' checked':'')+'> Galería activada (si la apagás, el link de la galería dice “no disponible”)</label>'+
-    '<label class="chk"><input type="checkbox" id="g_kbtn"'+(g.kioskBtn!==false?' checked':'')+'> Mostrar el botón “Álbum de fotos” en la pantalla de la cabina (cabina IA y Photobooth)</label>'+
     '<label class="chk"><input type="checkbox" id="g_showall"'+(g.showAll!==false?' checked':'')+'> Mostrar el botón “Ver toda la galería” en la página de descarga del invitado (QR)</label>'+
     '<div class="grid g2"><div><label class="f">Texto del botón</label><input type="text" id="g_btn" maxlength="40" value="'+esc(g.btnText||'')+'" placeholder="Ver toda la galería"></div>'+
     '<div><label class="f">Mensaje en la página de la foto</label><input type="text" id="g_dlmsg" maxlength="140" value="'+esc(g.dlMsg||'')+'" placeholder="Ej: ¡Gracias por venir!"></div></div>'+
@@ -2411,7 +2401,7 @@ function galPaneHtml(e){
 }
 function galRead(){
   var cc=$('#g_cc').checked;
-  return {on:$('#g_on').checked,showAll:$('#g_showall').checked,kioskBtn:$('#g_kbtn').checked,btnText:$('#g_btn').value.trim(),dlMsg:$('#g_dlmsg').value.trim(),title:$('#g_title').value.trim(),subtitle:$('#g_sub').value.trim(),
+  return {on:$('#g_on').checked,showAll:$('#g_showall').checked,kioskBtn:$('#f_albbtn').checked,btnText:$('#g_btn').value.trim(),dlMsg:$('#g_dlmsg').value.trim(),title:$('#g_title').value.trim(),subtitle:$('#g_sub').value.trim(),
     showLogo:$('#g_showlogo').checked,bg:cc?$('#g_bgc').value:'',text:cc?$('#g_txc').value:'',accent:cc?$('#g_acc').value:'',cols:+$('#g_cols').value,showCount:$('#g_count').checked,allowDl:$('#g_dl').checked}
 }
 function galInit(){
@@ -2443,15 +2433,16 @@ function viewForm(){
   var e=A.editing||{},isNew=!e.id;
   var sel=(e.styles&&e.styles.length)?e.styles:['personalizado','caricatura','oleo','popart'];
   var elay=(e.pbLayout==='frame'&&e.frameSize==='half')?'half':(e.pbLayout||'strip');
-  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>')+'</div>'+subTabs('f',FORM_TABS)+'<div class="card" id="formcard">'+paneOpen('f','datos')+
+  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>')+'</div>'+cabBarHtml(e)+subTabs('f',FORM_TABS)+'<div class="card" id="formcard">'+paneOpen('f','datos')+
+    (e.cabinOf?'<p class="muted">Los datos del evento (nombre, fecha, lugar, bienvenida) y la galería se cambian desde la <b>Cabina 1</b>.</p><label class="f">Nombre de esta cabina</label><input type="text" id="f_cabname" maxlength="30" value="'+esc(e.cabinName||'')+'">':'')+'<div id="f_evdata"'+(e.cabinOf?' style="display:none"':'')+'>'+
     '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
     (BOOT.api?'<label class="f">Link del evento</label><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="muted" style="white-space:nowrap">'+esc(BOOT.base.replace(/^https?:\/\//,''))+'</span><input type="text" id="f_slug" maxlength="40" value="'+esc(e.slug||'')+'" placeholder="se arma solo con el nombre"></div><p class="muted">Cabina: <b>/link/cabina</b> · Galería: <b>/link/galeria</b></p>':'')+
     '<div class="grid g2"><div><label class="f">Fecha y hora de inicio</label>'+dtField('f_date',e.date)+'</div>'+
     '<div><label class="f">Fin (opcional)</label>'+dtField('f_end',e.end)+'</div></div>'+
     '<label class="f">Lugar</label><input type="text" id="f_place" maxlength="120" value="'+esc(e.place||'')+'" placeholder="Salón, dirección…">'+
     '<label class="f">Mensaje de bienvenida</label><input type="text" id="f_welcome" maxlength="140" value="'+esc(e.welcome||'')+'" placeholder="Ej: ¡Sacate una selfie y mirá cómo te dibujamos!">'+
-    cabPaneHtml(e)+
-    '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label>'+
+    (e.cabinOf?'':cabPaneHtml(e))+
+    '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label></div>'+
     '</div>'+paneOpen('f','foto')+
     '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos · 620×1844</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única · 1240×1844</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ 2 en 10×15 · 1240×922</option></select><div class="card" id="f_sizes" style="margin:10px 0 14px;padding:12px 14px"></div>'+
     '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_redo"'+(e.redoOn!==false?' checked':'')+'> Permitir repetir las fotos</label><p class="muted">Si lo desactivás, el invitado no ve “Repetir las fotos” ni “Cambiar foto”.</p>'+
@@ -2460,6 +2451,10 @@ function viewForm(){
     '<div id="mk_strip" style="margin-top:12px">'+pbPaneHtml(e)+'</div>'+
     ACC_END+
     accOpen('tiempos','Tiempos','mk_times')+pbTimesHtml(e)+ACC_END+
+    accOpen('qr','Pantalla final')+
+    '<label class="f" for="f_endsecs">Cuánto queda en pantalla la foto terminada: <b id="f_endv">'+endSecs(e)+' s</b></label><input type="range" id="f_endsecs" min="0" max="60" step="1" value="'+endSecs(e)+'" style="width:100%"><p class="muted">Con 0 vuelve enseguida a la cámara, sin mostrar la pantalla final. Si se muestra el QR, el tiempo empieza a correr cuando la foto ya se puede descargar.</p>'+
+    '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_qron"'+(e.qrOn!==false?' checked':'')+'> Mostrar el QR para descargar</label><p class="muted">El invitado lo escanea para bajarse la foto y el video al celular. Si lo desactivás, no aparece mientras se dibuja ni en la pantalla final. Las fotos se guardan igual en Drive y en la galería.</p>'+
+    '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_dlon"'+(e.dlOn!==false?' checked':'')+'> Mostrar los botones de descargar</label><p class="muted">Bajan la foto y el video al equipo de la cabina. Desactivalo si usás una compu, porque no le llegan al invitado. También se ocultan en el Álbum de fotos de la cabina. En el celular del invitado siguen apareciendo.</p>'+'<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_albbtn"'+((e.albBtn!==undefined?e.albBtn:!(e.gal&&e.gal.kioskBtn===false))?' checked':'')+'> Mostrar el botón “Álbum de fotos” en la pantalla de la cabina</label>'+ACC_END+
     accOpen('cam','Cámara y filtros')+
     '<p class="muted">Elegí qué cámara usa la cabina (por ejemplo la del iPad). Abrí este editor desde el mismo equipo que vas a usar para ver sus cámaras. Queda guardada en este equipo y vale para todos los eventos: la elegís una sola vez. En cada equipo (compu, iPad) se elige por separado.</p>'+
     '<div id="f_camcur" class="muted"></div>'+
@@ -2503,10 +2498,6 @@ function viewForm(){
     '</div>'+
     '</div>'+paneOpen('f','entrega')+
     accOpen('print','Impresión')+printPaneHtml(e)+ACC_END+
-    accOpen('qr','Pantalla final')+
-    '<label class="f" for="f_endsecs">Cuánto queda en pantalla la foto terminada: <b id="f_endv">'+endSecs(e)+' s</b></label><input type="range" id="f_endsecs" min="0" max="60" step="1" value="'+endSecs(e)+'" style="width:100%"><p class="muted">Con 0 vuelve enseguida a la cámara, sin mostrar la pantalla final. Si se muestra el QR, el tiempo empieza a correr cuando la foto ya se puede descargar.</p>'+
-    '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_qron"'+(e.qrOn!==false?' checked':'')+'> Mostrar el QR para descargar</label><p class="muted">El invitado lo escanea para bajarse la foto y el video al celular. Si lo desactivás, no aparece mientras se dibuja ni en la pantalla final. Las fotos se guardan igual en Drive y en la galería.</p>'+
-    '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_dlon"'+(e.dlOn!==false?' checked':'')+'> Mostrar los botones de descargar</label><p class="muted">Bajan la foto y el video al equipo de la cabina. Desactivalo si usás una compu, porque no le llegan al invitado. También se ocultan en el Álbum de fotos de la cabina. En el celular del invitado siguen apareciendo.</p>'+ACC_END+
     accOpen('mail','Mail')+
     '<p class="muted">El invitado deja su email y le mandamos la foto.</p>'+
     '<label class="chk"><input type="checkbox" id="f_email"'+(e.askEmail!==false?' checked':'')+'> Pedir el email para mandarle la foto</label>'+
@@ -2519,7 +2510,7 @@ function viewForm(){
     '<div><label class="f">Pie del mail</label><input type="text" id="f_mfoot" maxlength="160" value="'+esc(e.mailFooter||'')+'" placeholder="OMG Photobooth · WhatsApp 11 7109-1586"></div></div>'+
     '<div class="card" style="margin-top:14px"><label class="f">Probar el mail</label><div class="row"><input type="email" id="f_mtest" style="flex:1;min-width:200px" placeholder="tu@mail.com" autocapitalize="off" value="'+esc(testMail())+'"><button class="btn sm" id="f_mtestgo" type="button">📧 Enviar mail de prueba</button></div><p class="muted" style="font-size:13px">Usa los textos de arriba aunque no los hayas guardado. Llega sin la foto adjunta.</p><div id="f_mtestmsg"></div></div>'+
     ACC_END+
-    accOpen('gal','Galería de invitados')+galPaneHtml(e)+ACC_END+
+    (e.cabinOf?'':accOpen('gal','Galería de invitados')+galPaneHtml(e)+ACC_END)+
     '</div>'+
     '<div class="savebar"><div id="f_err"></div>'+
     '<div class="row"><button class="btn" id="f_save">Guardar evento</button><button class="btn ghost" id="f_cancel">Cancelar</button></div></div></div>';
@@ -2621,7 +2612,7 @@ function bindAdmin(){
   if(A.tab==='settings'||A.tab==='ai')bindSettings();
 }
 function testMail(){try{return localStorage.getItem('omg_testmail')||''}catch(e){return ''}}
-function evById(id){return A.events.filter(function(e){return e.id===id})[0]}
+function evById(id){var r;A.events.some(function(e){if(e.id===id)r=e;else (e.cabinEvs||[]).some(function(k){if(k.id===id)r=k;return !!r});return !!r});return r}
 function formFrames(id){evFast(id,function(r){
   if(A.tab!=='form'||!A.editing||A.editing.id!==id)return;var p=$('#f_prev'),q=$('#f_prevh');
   if(r.frame&&p&&A.frameData===undefined){p.src=r.frame;p.style.display='block'}if(r.frameH&&q&&A.frameHData===undefined){q.src=r.frameH;q.style.display='block'}})}
@@ -2806,10 +2797,12 @@ function bindForm(){
     var name=$('#f_name').value.trim();
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     if($('#f_aion').checked&&!styles.length){$('#f_err').innerHTML='<div class="err">Con la IA activada elegí al menos un estilo (pestaña IA)</div>';return}
-    if(!styles.length&&cabHas(['ia','stripia'])){$('#f_err').innerHTML='<div class="err">Para una cabina con IA elegí al menos un estilo (pestaña IA)</div>';return}
     if(!dtValid()){$('#f_err').innerHTML='<div class="err">Revisá la fecha (DD/MM/AAAA) y la hora (HH:MM, 24 hs) en la pestaña Evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,qrOn:$('#f_qron').checked,cabins:A.cabs,redoOn:$('#f_redo').checked,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:galRead(),camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,albBtn:$('#f_albbtn').checked,cab1Name:$('#f_ncab')?A.cab1:undefined,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:$('#g_on')?galRead():undefined,camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
+    var cur=A.editing||{},isCab=!!cur.cabinOf,cabs=isCab?null:A.cabs||[];
+    if(cabs){var gone=(cur.cabins||[]).filter(function(c){return !cabs.some(function(x){return x.id===c.id})});
+      if(gone.length&&!confirm('Vas a quitar '+gone.map(function(c){return c.name}).join(', ')+' y se borra su configuración (las fotos quedan en la galería). ¿Seguir?'))return}
     b.disabled=true;b.textContent='Guardando…';var keepTab=TABST.f;
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
@@ -2818,13 +2811,24 @@ function bindForm(){
       return Promise.resolve(fp).then(function(){return (A.refData!==undefined)?api('saveRef',A.token,ev.id,A.refData):null}).then(function(){return (A.frameHData!==undefined)?api('saveFrame',A.token,ev.id,A.frameHData,'h'):null}).then(function(){return (A.tiraData!==undefined)?api('saveTira',A.token,ev.id,A.tiraData):null}).then(function(){return (A.galLogo!==undefined)?api('saveGalImage',A.token,ev.id,'logo',A.galLogo):null}).then(function(){return (A.galBg!==undefined)?api('saveGalImage',A.token,ev.id,'bg',A.galBg):null}).then(function(){
         if(A.frameData!==undefined)ev.hasFrame=!!A.frameData;if(A.frameHData!==undefined)ev.hasFrameH=!!A.frameHData;if(A.refData!==undefined)ev.hasRef=!!A.refData;if(A.tiraData!==undefined)ev.hasTira=!!A.tiraData;
         if(A.galLogo!==undefined||A.galBg!==undefined){ev.gal=ev.gal||{};if(A.galLogo!==undefined)ev.gal.hasLogo=!!A.galLogo;if(A.galBg!==undefined)ev.gal.hasBg=!!A.galBg}
-        if(isNew)A.events.unshift(ev);else A.events=A.events.map(function(x){return x.id===ev.id?ev:x});
+        if(isCab){
+          var par=evById(cur.cabinOf),nm=($('#f_cabname').value||'').trim()||cur.cabinName;ev.cabinName=nm;
+          par.cabinEvs=par.cabinEvs.map(function(x){return x.id===ev.id?ev:x});
+          if(nm!==cur.cabinName)return api('setCabins',A.token,par.id,par.cabins.map(function(c){return {id:c.id,name:c.id===ev.id?nm:c.name}})).then(function(r){par.cabins=r.cabins;par.cabinEvs=r.cabinEvs;done(ev)});
+          return done(ev);
+        }
+        var had=(cur.cabins||[]).length;
+        if(had||cabs.length)return api('setCabins',A.token,ev.id,cabs).then(function(r){ev.cabins=r.cabins;ev.cabinEvs=r.cabinEvs;put();done(ev)});
+        put();done(ev);
+        function put(){if(isNew)A.events.unshift(ev);else A.events=A.events.map(function(x){return x.id===ev.id?ev:x})}
+        function done(ev){
         if(ev.calendarError)toast('Evento guardado, pero no se pudo agendar: '+ev.calendarError);else toast('Evento guardado ✔︎');
         var se=evById(ev.id);
         if(se){A.editing=se;A.frameData=undefined;A.frameHData=undefined;A.refData=undefined;A.galLogo=undefined;A.galBg=undefined;A.keepTab=keepTab;A.tab='form';renderAdmin();
           /* deja la ficha nueva lista en el equipo para abrir la cabina */
           if(se.hasFrame||se.hasFrameH)formFrames(se.id);else api('getEvent',se.id).catch(function(){})}
-        else{A.tab='events';renderAdmin()}});
+        else{A.tab='events';renderAdmin()}
+        }});
     }).catch(function(e){b.disabled=false;b.textContent='Guardar evento';$('#f_err').innerHTML='<div class="err">'+esc(e.message)+'</div>'});
   };
 }
@@ -2969,6 +2973,11 @@ function bindSettings(){
 
 /* ---------- arranque ---------- */
 function startApp(){
+  if(BOOT.v==='kiosk'&&BOOT.c>1&&!BOOT.cabDone){
+    api('getEvent',BOOT.ev).then(function(ev){var k=(ev.cabins||[])[BOOT.c-2];if(k)BOOT.ev=k.id;BOOT.cabDone=true;startApp()})
+      .catch(function(e){$app.innerHTML='<div class="center"><div class="err">'+esc(e.message)+'</div></div>'});
+    return;
+  }
   if(BOOT.v==='gal')bootGal();
   else if(BOOT.v==='kiosk'||BOOT.v==='guest')bootBooth(BOOT.v);
   else if(BOOT.v==='wall')bootWall();
