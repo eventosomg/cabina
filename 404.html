@@ -1972,8 +1972,8 @@ function pcCheck(ms){
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},ms||4000);
   return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.ver=j.version||1;PC.list=j.impresoras||[];PC.def=j.impresora||'';PC.name=mainPrn()||PC.def;return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
 }
-function pcPrint(url,n,cab){
-  var a=prnAdj(cab),p=cab?(rpAll()[cab]||{}).p||'':mainPrn();
+function pcPrint(url,n,cab,prn){
+  var a=prnAdj(cab),p=prn!==undefined?prn:cab?(rpAll()[cab]||{}).p||'':mainPrn();
   return fetch(url).then(function(r){return r.blob()}).then(function(b){
     return fetch(PC.url+'/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(cab)+(p?'&p='+encodeURIComponent(p):''),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b});
   }).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'No se pudo imprimir')});
@@ -2176,7 +2176,7 @@ function hookSave(root,evId){
     };
   });
 }
-function openLightbox(evId,list,start,noDl,noSheet,onDel){
+function openLightbox(evId,list,start,noDl,noSheet,onDel,onPrn){
   var idx=start,d=document.createElement('div'),tx=null;
   d.className='lbx';
   function close(){document.removeEventListener('keydown',key);d.remove()}
@@ -2188,8 +2188,10 @@ function openLightbox(evId,list,start,noDl,noSheet,onDel){
       '<div class="pic"><img data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,1600)+'" alt="">'+(list.length>1?'<button class="nv l" id="lprev" aria-label="Anterior">‹</button><button class="nv r" id="lnext" aria-label="Siguiente">›</button>':'')+'</div>'+
       '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar foto</a>')+
       (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?(saveBtnHtml(p.videoId,'Descargar video','ghost')||'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Descargar video</a>'):''))+
+      (onPrn?'<button class="btn" id="lbprn">🖨 Imprimir</button>':'')+
       (onDel?'<button class="btn ghost" id="lbdel">🗑️ Eliminar</button>':'')+'<button class="btn ghost" id="lbx">← Volver a la galería</button></div>';
     d.querySelector('#lbx').onclick=close;
+    var pr=d.querySelector('#lbprn');if(pr)pr.onclick=function(){onPrn(p)};
     var dl=d.querySelector('#lbdel');if(dl)dl.onclick=function(){close();onDel(p)};
     var pv=d.querySelector('#lprev'),nx=d.querySelector('#lnext');if(pv)pv.onclick=function(){go(-1)};if(nx)nx.onclick=function(){go(1)};
     if(!noDl)hookSave(d,evId);
@@ -2319,7 +2321,7 @@ function admEnter(){
     return admFetch().then(function(r){authorizeHere(A.token);A.events=r[0];A.settings=r[1];renderAdmin();openBackEvent()});
   });
 }
-['input','change','pointerdown'].forEach(function(n){document.addEventListener(n,function(e){var t=e.target;if(t&&t.closest&&t.closest('#formcard')&&!t.closest('.stab,.acch'))A.touched=true},true)});
+['input','change','pointerdown'].forEach(function(n){document.addEventListener(n,function(e){var t=e.target;if(t&&t.closest&&t.closest('#formcard')&&!t.closest('.stab,.acch,.notouch'))A.touched=true},true)});
 function bootAdmin(){
   window.addEventListener('pageshow',function(e){var t=null;try{t=sessionStorage.getItem('omg_t')}catch(x){}if(e.persisted&&!t)location.reload()});
   try{A.token=sessionStorage.getItem('omg_t')}catch(e){}
@@ -2475,8 +2477,6 @@ function renderAdmin(){
     '<div class="tabs"><div class="tab'+(A.tab==='events'?' on':'')+'" data-tab="events">🏠 Eventos</div><div class="tab'+(A.tab==='settings'?' on':'')+'" data-tab="settings">Ajustes</div><div class="tab" id="a_reload">'+(A.sync?'⟳ Actualizando…':'⟳ Actualizar')+'</div></div></div>';
   if(A.tab==='events')h+=viewEvents();
   else if(A.tab==='form')h+=viewForm();
-  else if(A.tab==='gallery')h+=viewGallery();
-  else if(A.tab==='summary')h+=viewSummary();
   else h+=viewSettings();
   $app.innerHTML=h+'</div>';
   bindAdmin();
@@ -2501,9 +2501,7 @@ function viewEvents(){
       '<button class="btn sm ghost" data-act="edit" data-id="'+e.id+'">✏️ Editar</button>'+
       '<button class="btn sm ghost" type="button" data-more="'+e.id+'" aria-label="Más opciones" aria-expanded="false" style="flex:0 0 52px;font-size:22px">⋯</button></div>'+
       '<div class="moremenu" id="more_'+e.id+'">'+
-      '<button class="btn sm ghost" data-act="gal" data-id="'+e.id+'">🖼️ Ver fotos</button>'+
-      '<button class="btn sm ghost" data-act="qr" data-id="'+e.id+'">🔗 QR de la galería</button>'+
-      '<button class="btn sm ghost" data-act="sum" data-id="'+e.id+'">📊 Resumen</button>'+
+      '<button class="btn sm ghost" data-act="gal" data-id="'+e.id+'">🖼️ Galería</button>'+
       '<button class="btn sm ghost" data-act="dup" data-id="'+e.id+'">⧉ Duplicar</button>'+
       '<button class="btn sm danger" data-act="del" data-id="'+e.id+'">🗑 Eliminar</button></div></div>';
   };
@@ -2518,7 +2516,7 @@ function viewEvents(){
 }
 var TABST={s:'openai',f:'datos'};
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Evento'],['foto','📷 Foto'],['ai','✨ IA'],['entrega','📤 Entrega']];
+var FORM_TABS=[['datos','📝 Evento'],['foto','📷 Foto'],['ai','✨ IA'],['entrega','📤 Entrega'],['gal','🖼️ Galería'],['res','📊 Resumen']];
 function accOpen(k,title,id){var o=!!(A.acc&&A.acc[k]);return '<div class="acc'+(o?' open':'')+'" data-acc="'+k+'"'+(id?' id="'+id+'"':'')+'><button type="button" class="acch" aria-expanded="'+o+'"><span><b>'+title+'</b><small></small></span><i>›</i></button><div class="accb">'}
 var ACC_END='</div></div>';
 function accSum(){
@@ -2770,7 +2768,7 @@ function galPaneHtml(e){
     '<div class="grid g2" id="g_cols3" style="grid-template-columns:repeat(3,1fr)"><div><label class="f">Color de fondo</label><input type="color" id="g_bgc" value="'+(g.bg||'#120a24')+'" style="width:100%;height:44px"></div><div><label class="f">Color del texto</label><input type="color" id="g_txc" value="'+(g.text||'#ffffff')+'" style="width:100%;height:44px"></div><div><label class="f">Color de botones</label><input type="color" id="g_acc" value="'+(g.accent||'#ff3d9a')+'" style="width:100%;height:44px"></div></div>'+
     '<div class="grid g2"><div><label class="f">Fotos por fila en el celular</label><select id="g_cols">'+opt('2','2 (más grandes)',g.cols!==3)+opt('3','3 (más chicas)',g.cols===3)+'</select></div><div><label class="chk" style="margin-top:28px"><input type="checkbox" id="g_count"'+(g.showCount!==false?' checked':'')+'> Mostrar cantidad de fotos</label><label class="chk"><input type="checkbox" id="g_dl"'+(g.allowDl!==false?' checked':'')+'> Permitir descargar desde la galería</label></div></div>'+
     '<label class="f">Vista previa</label><div id="g_prev" style="border-radius:16px;overflow:hidden;position:relative;max-width:300px;margin:0 auto;aspect-ratio:9/14;border:1px solid rgba(255,255,255,.2)"></div>'+
-    (e.id?'<div class="row" style="margin-top:12px"><a class="btn sm ghost" href="'+linkFor('gal',e.id)+'" target="_blank" rel="noopener">🔗 Abrir la galería</a></div><p class="muted" style="font-size:13px">Guardá el evento para ver los cambios en la galería real.</p>':'<p class="muted" style="font-size:13px">Los logos y fondos se suben al guardar el evento.</p>')+
+    (e.id?'<p class="muted" style="font-size:13px">Guardá el evento para ver los cambios en la galería real.</p>':'<p class="muted" style="font-size:13px">Los logos y fondos se suben al guardar el evento.</p>')+
     '';
 }
 function galRead(){
@@ -2807,7 +2805,7 @@ function viewForm(){
   var e=A.editing||{},isNew=!e.id;
   var sel=(e.styles&&e.styles.length)?e.styles:['personalizado','caricatura','oleo','popart'];
   var elay=(e.pbLayout==='frame'&&e.frameSize==='half')?'half':(e.pbLayout||'strip');
-  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>')+'</div>'+cabBarHtml(e)+subTabs('f',FORM_TABS)+'<div class="card" id="formcard">'+paneOpen('f','datos')+
+  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>')+'</div>'+cabBarHtml(e)+subTabs('f',FORM_TABS.filter(function(t){return !isNew||t[0]!=='res'}))+'<div class="card" id="formcard">'+paneOpen('f','datos')+
     (e.cabinOf?'<p class="muted">Los datos del evento (nombre, fecha, lugar, bienvenida) y la galería se cambian desde la <b>Cabina 1</b>.</p><label class="f">Nombre de esta cabina</label><input type="text" id="f_cabname" maxlength="30" value="'+esc(e.cabinName||'')+'">':'')+'<div id="f_evdata"'+(e.cabinOf?' style="display:none"':'')+'>'+
     '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
     (BOOT.api?'<label class="f">Link del evento</label><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="muted" style="white-space:nowrap">'+esc(BOOT.base.replace(/^https?:\/\//,''))+'</span><input type="text" id="f_slug" maxlength="40" value="'+esc(e.slug||'')+'" placeholder="se arma solo con el nombre"></div><p class="muted">Cabina: <b>/link/cabina</b> · Galería: <b>/link/galeria</b></p>':'')+
@@ -2885,8 +2883,9 @@ function viewForm(){
     '<div><label class="f">Pie del mail</label><input type="text" id="f_mfoot" maxlength="160" value="'+esc(e.mailFooter||'')+'" placeholder="OMG Photobooth · WhatsApp 11 7109-1586"></div></div>'+
     '<div class="card" style="margin-top:14px"><label class="f">Probar el mail</label><div class="row"><input type="email" id="f_mtest" style="flex:1;min-width:200px" placeholder="tu@mail.com" autocapitalize="off" value="'+esc(testMail())+'"><button class="btn sm" id="f_mtestgo" type="button">📧 Enviar mail de prueba</button></div><p class="muted" style="font-size:13px">Usa los textos de arriba aunque no los hayas guardado. Llega sin la foto adjunta.</p><div id="f_mtestmsg"></div></div>'+
     ACC_END+
-    (e.cabinOf?'':accOpen('gal','Galería de invitados')+galPaneHtml(e)+ACC_END)+
-    '</div>'+
+    '</div>'+paneOpen('f','gal')+galTopHtml(e)+
+    (e.cabinOf?'<p class="muted">El diseño y las opciones de la galería se cambian desde la <b>Cabina 1</b>.</p>':accOpen('gal','Galería de invitados')+galPaneHtml(e)+ACC_END)+
+    '</div>'+(isNew?'':paneOpen('f','res')+'<div id="f_res" class="notouch"></div></div>')+
     '<div class="savebar"><div id="f_err"></div>'+
     '<div class="row"><button class="btn" id="f_save">Guardar evento</button><button class="btn ghost" id="f_cancel">Cancelar</button></div></div></div>';
   return h;
@@ -2896,9 +2895,9 @@ function bars(list,key,label){
   var mx=Math.max.apply(null,list.map(function(x){return x.n}).concat([1]));
   return list.map(function(x){return '<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><div style="width:'+(key==='h'?'46':'150')+'px;font-size:14px">'+label(x)+'</div><div style="flex:1;background:rgba(255,255,255,.08);border-radius:8px;height:18px"><div style="width:'+Math.max(3,Math.round(x.n/mx*100))+'%;height:100%;border-radius:8px;background:linear-gradient(135deg,#ff3d9a,#8b5cf6)"></div></div><div style="width:34px;text-align:right;font-weight:700">'+x.n+'</div></div>'}).join('');
 }
-function viewSummary(){
-  var S=A.summary,h='<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">📊 Resumen'+(S&&S.name?' · '+esc(S.name):'')+'</h2><button class="btn ghost sm" id="sback">↩︎ Eventos</button></div>';
-  if(!S||S.loading)return h+'<div class="card"><p class="muted">Calculando… la primera vez puede tardar un poco si el evento tiene muchas fotos.</p></div>';
+function sumHtml(){
+  var S=A.summary,h='';
+  if(!S||S.loading)return '<p class="muted">Calculando… la primera vez puede tardar un poco si el evento tiene muchas fotos.</p>';
   var tile=function(n,t){return '<div class="card" style="text-align:center;margin:0"><div style="font-size:30px;font-weight:800">'+n+'</div><div class="muted">'+t+'</div></div>'};
   h+='<div class="grid g3">'+tile(S.total,'Fotos y dibujos')+tile(S.videos,'Videos')+tile(S.emails,'Emails recibidos')+tile(S.gen,'Imágenes generadas con IA')+tile(S.named,'Con nombre')+
     tile(S.costImg?'US$ '+(S.gen*S.costImg).toFixed(2):'–',S.costImg?'Costo estimado de IA':'Costo (cargá el precio en Ajustes)')+'</div>';
@@ -2906,48 +2905,107 @@ function viewSummary(){
   h+='<div class="card" style="margin-top:14px"><h3>Estilos más usados</h3>'+(S.styles.length?bars(S.styles,'s',function(x){return esc((x.emoji||'')+' '+x.label)}):'<p class="muted">Todavía no hay fotos.</p>')+'</div>';
   h+='<div class="card" style="margin-top:14px"><h3>Fotos por hora</h3>'+(S.hours.length?bars(S.hours,'h',function(x){return x.h+' h'}):'<p class="muted">Todavía no hay fotos.</p>')+'</div>';
   h+='<div class="card" style="margin-top:14px"><p class="muted">Primera foto: '+fmtTs(S.first)+' · Última: '+fmtTs(S.last)+'</p><p class="muted">Las imágenes con IA se cuentan desde la versión que agregó el contador; los eventos anteriores pueden mostrar 0.</p>'+
-    '<div class="row"><button class="btn sm" id="srebuild">⟳ Recalcular desde Drive</button><button class="btn sm ghost" id="sgal">🖼️ Ver galería</button><button class="btn sm ghost" id="sorg">📁 Ordenar fotos en “contenido”</button></div><div class="muted" style="font-size:12px;margin-top:6px">Las fotos y videos nuevos se guardan solos en la carpeta “contenido …” dentro de la carpeta del evento en Drive. Este botón mueve ahí las que ya estaban sueltas.</div></div>';
+    '<div class="row"><button class="btn sm ghost" type="button" id="srebuild">⟳ Recalcular desde Drive</button></div></div>';
   return h;
 }
-function loadSummary(id,rebuild){
-  A.summary={loading:true};A.tab='summary';renderAdmin();
-  api('getEventSummary',A.token,id,!!rebuild).then(function(s){A.summary=s;A.summaryId=id;if(A.tab==='summary')renderAdmin()}).catch(function(e){A.tab='events';renderAdmin();toast(e.message)});
+function sumPaint(){
+  var box=$('#f_res');if(!box)return;box.innerHTML=sumHtml();
+  var sr=$('#srebuild');if(sr)sr.onclick=function(){sumLoad(A.summaryId,true)};
 }
-function viewGallery(){
-  var g=A.gallery,h='<div class="row" style="justify-content:space-between"><h2>Galería · '+esc(g.name)+'</h2><button class="btn ghost" id="gback">← Volver</button></div>';
-  if(!g.list)return h+'<div class="center" style="min-height:200px"><div class="spinner"></div></div>';
-  if(!g.list.length)return h+'<div class="card"><p>Todavía no hay fotos en este evento.</p></div>';
-  var sel=g.sel,n=sel?Object.keys(sel).length:0;
-  h+='<p class="muted">'+g.list.length+' fotos · '+(sel?'tocá las que quieras eliminar':'tocá una para verla en grande')+'</p><div class="row">'+
-    (sel?'<button class="btn sm" id="gdel"'+(n&&!g.busy?'':' disabled')+'>'+(g.busy?'Eliminando…':'🗑️ Eliminar ('+n+')')+'</button><button class="btn sm ghost" id="gall">Elegir todas</button><button class="btn sm ghost" id="gcancel">Cancelar</button>'
+function sumLoad(id,rebuild){
+  if(rebuild||A.summaryId!==id||!A.summary||A.summary.loading){A.summary={loading:true}}
+  A.summaryId=id;sumPaint();
+  api('getEventSummary',A.token,id,!!rebuild).then(function(r){if(A.summaryId!==id)return;A.summary=r;sumPaint()}).catch(function(e){var box=$('#f_res');if(box&&A.summaryId===id)box.innerHTML='<div class="err">'+esc(e.message)+'</div>'});
+}
+/* galeria dentro de Editar: fotos del evento (de todas las cabinas), link, QR y orden en Drive */
+function galTopHtml(e){
+  if(!e.id)return '';
+  var main=e.cabinOf||e.id;
+  return '<div class="notouch"><div class="row" style="flex-wrap:wrap;margin-bottom:10px"><a class="btn sm ghost" href="'+linkFor('gal',main)+'" target="_blank" rel="noopener">🔗 Abrir la galería</a><button class="btn sm ghost" type="button" id="f_galqr">📱 QR de la galería</button><button class="btn sm ghost" type="button" id="sorg">📁 Ordenar fotos en “contenido”</button></div><div id="f_gphotos"></div></div>';
+}
+function galLoad(id){
+  var g=A.gallery;
+  if(!g||g.id!==id)g=A.gallery={id:id,list:null};
+  galPaint();
+  if(g.busy||g.sel)return;
+  api('listPhotos',A.token,id).then(function(l){if(A.gallery!==g||g.busy||g.sel)return;g.list=l;galPaint()}).catch(function(e){var box=$('#f_gphotos');if(box&&A.gallery===g)box.innerHTML='<div class="err">'+esc(e.message)+'</div>'});
+}
+function galPaint(){var box=$('#f_gphotos');if(!box||!A.gallery||box.closest('.pane').className.indexOf(' on')<0)return;box.innerHTML=galHtml();galBind()}
+function formLazy(){
+  var e=A.editing;if(!e||!e.id)return;var main=e.cabinOf||e.id;
+  if(TABST.f==='gal')galLoad(main);else if(TABST.f==='res')sumLoad(main);
+}
+function galHtml(){
+  var g=A.gallery,h='';
+  if(!g.list)return '<div class="center" style="min-height:120px"><div class="spinner"></div></div>';
+  if(!g.list.length)return '<p class="muted">Todavía no hay fotos en este evento.</p>';
+  var sel=g.sel,n=sel?Object.keys(sel).length:0,cop='';
+  for(var i=1;i<=10;i++)cop+='<option value="'+i+'"'+(i===(A.galCop||1)?' selected':'')+'>'+i+(i===1?' copia':' copias')+'</option>';
+  h+='<div class="row" style="flex-wrap:wrap;align-items:center;margin-bottom:8px">'+(pcHas()?'<label class="muted" for="gprn">🖨 Imprimir en</label><select id="gprn" style="width:auto;max-width:100%"></select>':'')+'<select id="gcop" style="width:auto">'+cop+'</select></div>'+
+    '<p class="muted">'+g.list.length+' fotos · '+(sel?'tocá las que quieras imprimir o eliminar':'tocá una para verla en grande e imprimirla')+'</p><div class="row" style="flex-wrap:wrap">'+
+    (sel?'<button class="btn sm" id="gpr"'+(n?'':' disabled')+'>🖨 Imprimir ('+n+')</button><button class="btn sm ghost" id="gdel"'+(n&&!g.busy?'':' disabled')+'>'+(g.busy?'Eliminando…':'🗑️ Eliminar ('+n+')')+'</button><button class="btn sm ghost" id="gall">Elegir todas</button><button class="btn sm ghost" id="gcancel">Cancelar</button>'
         :'<button class="btn sm ghost" id="gsel">☑️ Seleccionar</button>')+'</div>';
   return h+'<div class="pgal" id="agrid"></div>';
 }
 function galMark(im,on){im.style.outline=on?'5px solid #ff3d8b':'';im.style.outlineOffset=on?'-5px':'';im.style.opacity=on?'.6':''}
+/* el admin imprime cualquier foto del evento, en la impresora que elija */
+function galPrnName(){if(A.galPrn===undefined){try{A.galPrn=localStorage.getItem('omg_galprn')||''}catch(e){A.galPrn=''}}return A.galPrn}
+function galPrnSel(){
+  var sel=$('#gprn');if(!sel)return;
+  function paint(){var cur=galPrnName(),l=PC.list||[];sel.innerHTML='<option value="">La de siempre'+(mainPrn()||PC.def?' ('+esc(mainPrn()||PC.def)+')':'')+'</option>'+l.map(function(n){return '<option value="'+esc(n)+'"'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'}).join('')}
+  paint();sel.onchange=function(){A.galPrn=sel.value;try{localStorage.setItem('omg_galprn',sel.value)}catch(e){}};
+  if(!PC.list||!PC.list.length)pcCheck(15000).then(function(){if(sel.isConnected)paint()});
+}
+function galSheet(evId,p){
+  return api('getFileData',evId,p.sheetId||p.imageId).then(function(f){
+    var u='data:'+f.mime+';base64,'+f.b64;
+    if(p.sheetId)return u;
+    /* formato "2 en 10x15": se arma la hoja doble; el resto sale vertical */
+    return loadImg(u).then(function(im){var r=Math.max(im.naturalWidth,im.naturalHeight)/Math.min(im.naturalWidth,im.naturalHeight);
+      return r>1.3&&r<1.39?halfSheet(u,!A.editing||A.editing.frameTwin!==false):toPortrait(u)});
+  });
+}
+function galPrint(l){
+  var g=A.gallery,n=A.galCop||1,prn=galPrnName(),total=l.length*n;
+  if(!l.length||(total>5&&!confirm('Vas a imprimir '+total+' hojas. ¿Seguir?')))return;
+  toast(total===1?'Preparando la impresión…':'Preparando '+total+' hojas…');
+  var direct=pcHas()?pcCheck():Promise.resolve(false);
+  /* si la impresora elegida es la de una cabina remota, se usa su centrado */
+  var cab='';var rp=rpAll();Object.keys(rp).forEach(function(k){if(prn&&rp[k].p===prn&&prn!==mainPrn())cab=k});
+  direct.then(function(ok){
+    return l.reduce(function(chain,p){return chain.then(function(){return galSheet(g.id,p)}).then(function(u){
+      if(ok)return pcPrint(u,n,cab,prn||mainPrn());
+      printUrl(u,n);
+    })},Promise.resolve()).then(function(){toast('🖨 Enviado a imprimir')});
+  }).catch(function(e){toast('No pude imprimir: '+e.message)});
+}
 function galDelete(ids){
   var g=A.gallery;if(!ids.length||g.busy)return;
   if(!confirm((ids.length===1?'¿Eliminar esta foto y su video?':'¿Eliminar '+ids.length+' fotos con sus videos?')+' Van a la papelera de Drive (30 días).'))return;
-  g.busy=true;renderAdmin();var total=0,left=ids.slice();
+  g.busy=true;galPaint();var total=0,left=ids.slice();
   (function next(){
     api('deletePhotos',A.token,g.id,left.splice(0,20)).then(function(done){
       total+=done.length;g.list=g.list.filter(function(p){return done.indexOf(p.id)<0});done.forEach(function(id){if(g.sel)delete g.sel[id]});
-      if(left.length){renderAdmin();next();return}
-      g.busy=false;g.sel=null;renderAdmin();toast(total===ids.length?'Eliminado ✓':'Se eliminaron '+total+' de '+ids.length);
-    }).catch(function(e){g.busy=false;renderAdmin();toast(e.message)});
+      if(left.length){galPaint();next();return}
+      g.busy=false;g.sel=null;galPaint();toast(total===ids.length?'Eliminado ✓':'Se eliminaron '+total+' de '+ids.length);
+    }).catch(function(e){g.busy=false;galPaint();toast(e.message)});
   })();
 }
 function galBind(){
   var g=A.gallery;
-  function count(){var n=g.sel?Object.keys(g.sel).length:0,d=$('#gdel');if(d){d.textContent='🗑️ Eliminar ('+n+')';d.disabled=!n||!!g.busy}}
+  function count(){var n=g.sel?Object.keys(g.sel).length:0,d=$('#gdel'),q=$('#gpr');if(d){d.textContent='🗑️ Eliminar ('+n+')';d.disabled=!n||!!g.busy}if(q){q.textContent='🖨 Imprimir ('+n+')';q.disabled=!n}}
   var box=$('#agrid');
   if(box)galGrid(box,g,0,function(p){return '<img data-id="'+p.imageId+'" loading="lazy" src="'+thumbUrl(p.imageId,800)+'" alt=""'+(g.sel&&g.sel[p.id]?' style="outline:5px solid #ff3d8b;outline-offset:-5px;opacity:.6"':'')+'>'},function(i,im){
     var p=g.list[i];
     if(g.sel){if(g.busy)return;if(g.sel[p.id])delete g.sel[p.id];else g.sel[p.id]=1;galMark(im,g.sel[p.id]);count();return}
-    openLightbox(g.id,g.list,i,false,false,function(x){galDelete([x.id])});
+    openLightbox(g.id,g.list,i,false,false,function(x){galDelete([x.id])},function(x){galPrint([x])});
   });
-  var b=$('#gsel');if(b)b.onclick=function(){g.sel={};renderAdmin()};
-  b=$('#gcancel');if(b)b.onclick=function(){g.sel=null;renderAdmin()};
-  b=$('#gall');if(b)b.onclick=function(){g.list.forEach(function(p){g.sel[p.id]=1});renderAdmin()};
+  var cs=$('#gcop');if(cs)cs.onchange=function(){A.galCop=+cs.value||1};
+  galPrnSel();
+  var pb=$('#gpr');if(pb)pb.onclick=function(){galPrint(g.list.filter(function(p){return g.sel[p.id]}))};
+  var b=$('#gsel');if(b)b.onclick=function(){g.sel={};galPaint()};
+  b=$('#gcancel');if(b)b.onclick=function(){g.sel=null;galPaint()};
+  b=$('#gall');if(b)b.onclick=function(){g.list.forEach(function(p){g.sel[p.id]=1});galPaint()};
   b=$('#gdel');if(b)b.onclick=function(){galDelete(Object.keys(g.sel))};
 }
 function viewSettings(){
@@ -2973,17 +3031,12 @@ function bindAdmin(){
   var rl=$('#a_reload');if(rl)rl.onclick=function(){if(A.tab==='events')admRefresh();else goTop(BOOT.base)};
   $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;if(g==='f'){if(k==='foto'&&A.acc&&A.acc.cam){if(A.camPrevFn&&A.camSel&&A.camSel.id)A.camPrevFn(A.camSel.id)}else camPrevStop()}
     $$('.stab[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x===t)});
-    $$('.pane[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')===k)})}});
+    $$('.pane[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')===k)});if(g==='f')formLazy()}});
   var nb=$('#newev');if(nb)nb.onclick=function(){A.editing=null;A.frameData=undefined;A.frameHData=undefined;A.tab='form';renderAdmin()};
   $$('[data-more]').forEach(function(b){b.onclick=function(){var m=$('#more_'+b.getAttribute('data-more')),o=!m.classList.contains('on');$$('.moremenu').forEach(function(x){x.classList.remove('on')});$$('[data-more]').forEach(function(x){x.setAttribute('aria-expanded','false')});m.classList.toggle('on',o);b.setAttribute('aria-expanded',o)}});
   $$('[data-act]').forEach(function(b){b.onclick=function(){adminAct(b.getAttribute('data-act'),b.getAttribute('data-id'),b)}});
-  var gb=$('#gback');if(gb)gb.onclick=function(){A.tab='events';renderAdmin()};
-  var sb=$('#sback');if(sb)sb.onclick=function(){A.tab='events';renderAdmin()};
-  var so=$('#sorg');if(so)so.onclick=function(){so.disabled=true;so.textContent='Ordenando…';api('organizeContent',A.token,A.summaryId).then(function(r){toast('Listo: '+r.moved+' archivos en “'+r.name+'”'+(r.left?' (quedan más, tocá de nuevo)':''));so.disabled=false;so.textContent='📁 Ordenar fotos en “contenido”'}).catch(function(e){so.disabled=false;so.textContent='📁 Ordenar fotos en “contenido”';toast(e.message)})};
-  var sr=$('#srebuild');if(sr)sr.onclick=function(){loadSummary(A.summaryId,true)};
-  var sg=$('#sgal');if(sg)sg.onclick=function(){adminAct('gal',A.summaryId,sg)};
-  if(A.tab==='gallery'&&A.gallery)galBind();
-  if(A.tab==='form')bindForm();
+  var so=$('#sorg');if(so)so.onclick=function(){so.disabled=true;so.textContent='Ordenando…';api('organizeContent',A.token,A.editing.cabinOf||A.editing.id).then(function(r){toast('Listo: '+r.moved+' archivos en “'+r.name+'”'+(r.left?' (quedan más, tocá de nuevo)':''));so.disabled=false;so.textContent='📁 Ordenar fotos en “contenido”'}).catch(function(e){so.disabled=false;so.textContent='📁 Ordenar fotos en “contenido”';toast(e.message)})};
+  if(A.tab==='form'){bindForm();var gq=$('#f_galqr');if(gq)gq.onclick=function(){adminAct('qr',A.editing.cabinOf||A.editing.id)};formLazy()}
   if(A.tab==='settings'||A.tab==='ai')bindSettings();
 }
 function testMail(){try{return localStorage.getItem('omg_testmail')||''}catch(e){return ''}}
@@ -3016,10 +3069,7 @@ function adminAct(act,id,btn){
     document.body.appendChild(d);
     d.querySelector('#cl').onclick=function(){d.remove()};
     d.querySelector('#cp').onclick=function(){try{navigator.clipboard.writeText(url);toast('Link copiado')}catch(e){toast('Copialo a mano')}};
-  }else if(act==='sum'){loadSummary(id,false)}else if(act==='gal'){
-    A.gallery={id:id,name:ev.name,list:null};A.tab='gallery';renderAdmin();
-    api('listPhotos',A.token,id).then(function(l){A.gallery.list=l;renderAdmin()}).catch(function(e){toast(e.message)});
-  }
+  }else if(act==='gal'){A.keepTab='gal';adminAct('edit',id)}
 }
 function bindForm(){
   if(A.editing&&A.editing.id)evStylesLoad();
