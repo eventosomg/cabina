@@ -249,6 +249,7 @@ function api(fn){
   if(fn==='generateImage'){var fcs=args[6];args[6]=getDk();if(fcs)args[7]=fcs}
   else if(fn==='pbEnhance'){if(args[3]===undefined)args[3]='';args[4]=getDk()}
   else if(fn==='savePhoto'&&args[1])args[1].dk=getDk();
+  else if(fn==='addVideo'&&args[2])args[2].dk=getDk();
   if(BOOT.api){
     return fetch(BOOT.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args})}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(cleanErr(j.e||'Error'));return j.v}).catch(function(e){throw new Error(cleanErr(e))});
   }
@@ -283,7 +284,16 @@ function qUpdate(){qop('q','all').then(function(a){Q.n=a.length;qBadge()}).catch
 function qFlush(){
   if(navigator.onLine===false){qBadge();return}
   qop('q','all').then(function(a){Q.n=a.length;qBadge();a.forEach(function(it){
-    if(!it||Q.busy[it.id]||(Q.fail[it.id]||0)>=4)return;
+    if(!it||Q.busy[it.id])return;
+    if(it.vid){
+      /* el video espera a que su foto este guardada */
+      if(Q.busy[it.vid]||a.some(function(x){return x&&x.id===it.vid}))return;
+      if((Q.fail[it.id]||0)>=4){qop('q','del',it.id).then(qUpdate).catch(function(){});return}
+      Q.busy[it.id]=1;
+      api('addVideo',it.ev,it.vid,it.pl).then(function(r){videoDone(it.vid,r);return qop('q','del',it.id)}).catch(function(e){if(!isTransient(e))Q.fail[it.id]=(Q.fail[it.id]||0)+1}).then(function(){delete Q.busy[it.id];qUpdate()});
+      return;
+    }
+    if((Q.fail[it.id]||0)>=4)return;
     Q.busy[it.id]=1;
     api('savePhoto',it.ev,it.pl).then(function(){return qop('q','del',it.id)}).catch(function(e){if(!isTransient(e))Q.fail[it.id]=(Q.fail[it.id]||0)+1}).then(function(){delete Q.busy[it.id];qUpdate()});
   })}).catch(function(){});
@@ -324,11 +334,19 @@ function evFast(id,cb){
 /* link corto -> evento, para no consultarlo cada vez */
 function slugMap(){try{return JSON.parse(localStorage.getItem('omg_slugs')||'{}')||{}}catch(e){return {}}}
 function slugSet(o){try{var m=slugMap();Object.keys(o).forEach(function(k){if(o[k])m[k]=o[k];else delete m[k]});localStorage.setItem('omg_slugs',JSON.stringify(m));return true}catch(e){return false}}
+function videoDone(pid,r){if(B.pid===pid&&B.saved&&r&&r.videoId){B.saved.videoId=r.videoId;if(B.step==='result')renderBooth()}}
+/* video de una foto que ya se esta subiendo: va a la misma cola (sigue solo si se corta internet) */
+function doVideo(pid,video,ext){
+  var pl={video:video,videoExt:ext||''},id=pid+'v';
+  qop('q','put',id,{id:id,vid:pid,ev:BOOT.ev,pl:pl,t:Date.now()}).then(qFlush).catch(function(){
+    var n=0;(function go(){if(Q.busy[pid]&&n++<60){setTimeout(go,2000);return}apiR(4,'addVideo',BOOT.ev,pid,pl).then(function(r){videoDone(pid,r)}).catch(function(){})})();
+  });
+}
 function doSave(pl,stepName,pid0){
   var pid=pid0||B.pid;pl.pid=pid;if(BOOT.api)pl.base=BOOT.base;
   Q.busy[pid]=1;qop('q','put',pid,{id:pid,ev:BOOT.ev,pl:pl,t:Date.now()}).then(qUpdate).catch(function(){});
   function paint(){if(B.pid===pid&&B.step===stepName){if(stepName==='pbresult')renderPB();else renderBooth()}}
-  function drop(){qop('q','del',pid).then(qUpdate).catch(function(){})}
+  function drop(){qop('q','del',pid).then(qFlush).catch(function(){})}
   (function go(n){
     api('savePhoto',BOOT.ev,pl).then(function(s){drop();delete Q.busy[pid];if(B.pid===pid){B.saved=s;B.error=''}paint()}).catch(function(e){
       if(isTransient(e)){
@@ -734,8 +752,8 @@ function orderPaths(paths){
   return out;
 }
 
-/* Tiempos de la animacion (segundos). Total 30 s: 11,5 s de lineas (todas) + 16 s pintando sector por sector */
-var DRAW_SECS={blank:0.3,lines:11.5,color:16,frame:1.2,sign:3.2,hold:1.2};
+/* Tiempos de la animacion (segundos). Total 25 s con firma: 8,2 s de lineas + 11,5 s pintando sector por sector + hasta 3 s de firma */
+var DRAW_SECS={blank:0.3,lines:8.2,color:11.5,frame:1,sign:3,hold:1};
 
 /* Devuelve {blob, ext} (o blob null si el navegador no graba) */
 /* si la IA dejo el papel apenas crema o gris, se lleva a blanco puro (si el fondo no es casi blanco, no toca nada) */
@@ -1072,7 +1090,7 @@ function runDrawing(canvas,drawImg,frameImg,sigFn,pic){
     var rec=null,chunks=[],mime=pickMime(),ext=mime.indexOf('webm')>=0?'webm':'mp4';
     try{
       if(mime&&canvas.captureStream){
-        rec=new MediaRecorder(canvas.captureStream(30),{mimeType:mime,videoBitsPerSecond:2000000});
+        rec=new MediaRecorder(canvas.captureStream(30),{mimeType:mime,videoBitsPerSecond:1400000});
         rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
       }
     }catch(e2){rec=null}
@@ -1824,7 +1842,15 @@ function pbAiThenReview(){
     return apiR(3,'pbEnhance',BOOT.ev,pbCrop(i,1024),sz,B.style).then(loadImg).then(function(im){var c=mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);return c}).catch(function(e){toast('No pude retocar la foto '+(i+1)+': '+e.message);return cv});
   })).then(function(l){PB.shots=l;pbReview()});
 }
-function pbReview(){B.step='pbshow';PB.si=0;renderPB()}
+/* con impresion directa la hoja se manda antes de mostrar las fotos: mientras se ven, ya esta saliendo.
+   Con el cuadro de impresion del navegador o del iPad se espera al final, porque taparia la pantalla */
+function autoEarly(){return !!(printOk()&&B.mode==='kiosk'&&B.ev&&B.ev.pb&&B.ev.pb.auto&&pcHas()&&pcSilent()&&PC.name)}
+function pbReview(){
+  B.step='pbshow';PB.si=0;PB.early=false;
+  /* si el invitado puede repetir las fotos, se espera a que las acepte para no gastar papel */
+  if(autoEarly()&&!redoOn()){PB.early=true;var o=pbCompose();printUrl(o.sheet,B.ev.pb.copies||1)}
+  renderPB();
+}
 function pbSlideTimer(){
   var tok=++PB.run,ms=Math.max(1,B.ev.pb.show||3)*1000,fd=Math.min(700,Math.round(ms/3)),im=$('.pbshowimg');
   if(im){
@@ -1960,7 +1986,8 @@ function printBrowser(url,n,done){
 }
 function pbFinish(){
   var out=pbCompose();PB.stripUrl=out.strip;PB.sheetUrl=out.sheet;B.saved=null;B.error='';B.step='pbresult';PB.copies=B.ev.pb.copies||1;beginResult();PB.resT0=0;clearTimeout(PB.resTm);clearTimeout(PB.resFb);PB.resShow=Date.now();PB.resFb=setTimeout(function(){if(B.step==='pbresult')pbResTimer()},45500);renderPB();
-  if(printOk()&&B.ev.pb.auto)setTimeout(function(){pbPrint(PB.copies)},700);
+  if(printOk()&&B.ev.pb.auto&&!PB.early)setTimeout(function(){pbPrint(PB.copies)},700);
+  PB.early=false;
   doSave({name:'',style:B.aiStrip?B.style:'photobooth',email:'',image:out.strip,sheet:out.sheet,video:null,videoExt:''},'pbresult');
 }
 function playAndSave(img){
@@ -1970,17 +1997,18 @@ function playAndSave(img){
     return;
   }
   beginResult();B.step='playing';renderBooth();
+  /* la foto se sube mientras corre la animacion; el video va despues */
+  var pid=B.pid;B.final=composeFinal(img);
+  doSave({name:B.name,style:B.style,email:B.email,image:B.final,video:null,videoExt:'',videoLater:!!pickMime()},'result',pid);
+  /* impresion directa: sale unos segundos antes de que termine el dibujo, para que el papel llegue junto con el final */
+  if(autoEarly()){var fin=B.final;B.autoFor=fin;setTimeout(function(){if(B.ev)printFinal(fin,B.ev.pb.copies||1)},Math.max(0,(DRAW_SECS.lines+DRAW_SECS.color-6)*1000))}
   var L=layoutFor(img,720),F=L.F,cv=$('#cv');
   cv.width=L.W;cv.height=L.H;
   runDrawing(cv,img,F,function(c,o){drawSignature(c,L.sig,o)},L.pic).then(function(r){
-    B.final=composeFinal(img);
-    B.video=r.blob?{blob:r.blob,ext:r.ext}:null;
-    /* los datos se toman antes: si la pantalla final dura 0 s la cabina ya se reinicio cuando el video esta listo */
-    var pid=B.pid,pl={name:B.name,style:B.style,email:B.email,image:B.final,video:null,videoExt:B.video?B.video.ext:''},vb=B.video&&B.video.blob;
-    B.step='result';renderBooth();
-    return (vb?blobToDataUrl(vb):Promise.resolve(null)).then(function(v){
-      pl.video=v;doSave(pl,'result',pid);
-    });
+    var v={blob:r.blob,ext:r.ext};
+    /* si la pantalla final dura 0 s o ya hay otro invitado, el video igual se sube a la foto que corresponde */
+    if(B.pid===pid){B.video=v.blob?v:null;B.step='result';renderBooth()}
+    return (v.blob?blobToDataUrl(v.blob):Promise.resolve(null)).then(function(d){doVideo(pid,d,v.ext)});
   }).catch(function(e){B.error='No se pudo guardar en Drive: '+e.message;if(B.step==='result')renderBooth()});
 }
 
@@ -2107,21 +2135,24 @@ function dlVideo(evId,fileId){
 }
 function bootDl(){
   $app.innerHTML='<div class="center"><div class="spinner"></div></div>';
-  var tries=0;
-  (function load(){
-  api('getPhoto',BOOT.ev,BOOT.id).then(function(p){
+  var tries=0,vt=0;
+  function show(p){
     var g=p.gal||{};galApply(g);
     swapApp('<div class="center" style="padding:18px">'+(g.showLogo===false?'':'<div class="brand" style="margin-bottom:12px">'+brandHtml(g.logo||p.logo)+'</div>')+'<h2>'+esc(g.title||p.evName)+'</h2>'+(g.dlMsg?'<p>'+esc(g.dlMsg)+'</p>':'')+
       (p.name?'<p>Dibujo de '+esc(p.name)+'</p>':'')+
       '<img class="final" src="'+thumbUrl(p.imageId,1400)+'" alt="Tu dibujo">'+
       '<div class="row" style="justify-content:center;margin:18px 0"><a class="btn dlfb"'+((IOS&&canShareFiles())?' style="display:none"':'')+' href="'+dlUrl(p.imageId)+'" target="_top">📲 Guardar en fotos</a>'+(p.videoId?'<a class="btn ghost dlfb"'+((IOS&&canShareFiles())?' style="display:none"':'')+' href="'+dlUrl(p.videoId)+'" target="_top">🎬 Descargar video</a>':'')+'</div>'+
       '<div class="row" style="justify-content:center;margin:0 0 18px">'+saveBtnHtml(p.imageId,'Guardar en Fotos')+(p.videoId?saveBtnHtml(p.videoId,'Guardar video en Fotos','ghost'):'')+'</div>'+
-      (p.videoId?'<video id="dlvid" controls autoplay muted loop playsinline poster="'+thumbUrl(p.imageId,800)+'" style="width:min(92vw,420px);max-height:70vh;border-radius:16px;background:#000"></video>':'')+
+      (p.videoId?'<video id="dlvid" controls autoplay muted loop playsinline poster="'+thumbUrl(p.imageId,800)+'" style="width:min(92vw,420px);max-height:70vh;border-radius:16px;background:#000"></video>':p.videoPending?'<p class="muted" id="dlwait">🎬 Tu video se está terminando de subir. Aparece acá solo en un ratito.</p>':'')+
       ((g.on!==false&&g.showAll!==false)?'<div class="row" style="justify-content:center;margin:14px 0 0"><a class="btn ghost" href="'+prettyUrl('gal',{id:BOOT.ev,slug:g.slug})+'" target="_top">🖼️ '+esc(g.btnText||'Ver toda la galería')+'</a></div>':'')+
       '<p class="muted" style="margin-top:14px">También podés mantener apretada la foto y elegir “Agregar a Fotos”.</p></div>','dl');
     hookSave($app,BOOT.ev);
-    if(p.videoId)dlVideo(BOOT.ev,p.videoId);
-  }).catch(function(e){
+    if(p.videoId)dlVideo(BOOT.ev,p.videoId);else if(p.videoPending)waitVideo();
+  }
+  /* la foto ya esta; el video aparece solo cuando termina de subir */
+  function waitVideo(){if(vt++>=80)return;setTimeout(function(){api('getPhoto',BOOT.ev,BOOT.id).then(function(q){if(q.videoId)show(q);else if(q.videoPending)waitVideo();else{var w=$('#dlwait');if(w)w.remove()}}).catch(waitVideo)},6000)}
+  (function load(){
+  api('getPhoto',BOOT.ev,BOOT.id).then(show).catch(function(e){
     if(/No encontramos/i.test(e.message)&&tries<60){tries++;$app.innerHTML='<div class="center"><div class="spinner"></div><h2>Estamos subiendo tu foto…</h2><p class="muted">Es cuestión de unos segundos. Esta pantalla se actualiza sola.</p></div>';setTimeout(load,3000);return}
     $app.innerHTML='<div class="center"><div class="err">'+esc(e.message)+'</div></div>'});
   })();
@@ -2668,7 +2699,7 @@ function viewForm(){
     '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label></div>'+
     '</div>'+paneOpen('f','foto')+
     '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos · 620×1844</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única · 1240×1844</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ 2 en 10×15 · 1240×922</option></select><div class="card" id="f_sizes" style="margin:10px 0 14px;padding:12px 14px"></div>'+
-    '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_redo"'+(e.redoOn!==false?' checked':'')+'> Permitir repetir las fotos</label><p class="muted">Si lo desactivás, el invitado no ve “Repetir las fotos” ni “Cambiar foto”.</p>'+
+    '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_redo"'+(e.redoOn!==false?' checked':'')+'> Permitir repetir las fotos</label><p class="muted">Si lo desactivás, el invitado no ve “Repetir las fotos” ni “Cambiar foto”. En las tiras con impresión automática y OMG Cabina.exe, además se imprime antes de mostrar las fotos.</p>'+
     accOpen('marco','Marco')+
     '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Al imprimir sale una hoja 10×15 para cortar por la mitad: cada foto queda de 10 × 7,5 cm.</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
     '<div id="mk_strip" style="margin-top:12px">'+pbPaneHtml(e)+'</div>'+
