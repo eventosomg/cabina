@@ -3168,7 +3168,7 @@ function bindForm(){
     api('sendTestMail',A.token,to,{id:(A.editing&&A.editing.id)||'',name:$('#f_name').value.trim(),aiOn:$('#f_aion').checked,styles:$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value}),pbLayout:layoutVal(),mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim()})
       .then(function(){msg.innerHTML='<div class="ok">📧 Listo, revisá tu bandeja (y el spam)</div>'}).catch(function(e){msg.innerHTML='<div class="err">'+esc(e.message)+'</div>'}).then(function(){mt.disabled=false;mt.textContent='📧 Enviar mail de prueba'});
   };
-  galInit();cfxInit();accBind();cabBind();pcBind();
+  galInit();cfxInit();accBind();cabBind();
   $('#f_cancel').onclick=function(){A.tab='events';renderAdmin()};
   $('#f_save').onclick=function(){
     var b=$('#f_save'),styles=$$('.f_sty').filter(function(x){return x.checked}).map(function(x){return x.value});
