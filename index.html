@@ -1959,7 +1959,13 @@ function prnDoc(u,n,fit,tr,eg){
    El programa abre la app con ?pc=1; en los demas equipos no se busca nada ---- */
 var PC={url:'http://127.0.0.1:47615',name:null,bad:false};
 try{if(/[?&]pc=1\b/.test(location.search))localStorage.setItem('omg_pc','1')}catch(e){}
-function pcHas(){try{return localStorage.getItem('omg_pc')==='1'}catch(e){return false}}
+function pcHas(){if(PC.flag)return true;try{return localStorage.getItem('omg_pc')==='1'}catch(e){return false}}
+/* si la marca ?pc=1 no llego, se pregunta directamente si el programa esta abierto en esta compu */
+function pcCanFind(){return !IOS&&!/Android/i.test(navigator.userAgent)}
+function pcFind(){
+  var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},15000);
+  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(!j.ok)return false;PC.flag=true;try{localStorage.setItem('omg_pc','1')}catch(e){}return true}).catch(function(){clearTimeout(tm);return false});
+}
 function pcSilent(){try{return localStorage.getItem('omg_prnsil')!=='0'}catch(e){return true}}
 function pcCheck(ms){
   if(!pcHas())return Promise.resolve(false);
@@ -2023,13 +2029,24 @@ setInterval(rpTick,6000);
 function prnCab(e){return e.prnRemote&&e.id?e.id:''}
 function pcHtml(e){
   var rem=!!e.prnRemote,h='<h3 style="margin-top:14px">🖨️ Impresora</h3>';
-  if(!pcHas())return h+(rem?'<p class="muted">La impresora para estas fotos se elige en la compu del photobooth: abrí allá la app con <b>OMG Cabina.exe</b>, entrá a Editar este evento, elegí esta cabina y esta sección.</p>':'<p class="muted">Sale en la impresora que elijas en la ventana de impresión. Para imprimir sin ningún cartel, abrí la app con <b>OMG Cabina.exe</b> en Windows.</p>');
+  if(!pcHas())return h+(pcCanFind()?'<p><button class="btn sm" type="button" id="f_pcfind">🔎 Buscar el programa en esta compu</button></p><p class="muted" id="f_pcfm"></p>':'')+(rem?'<p class="muted">La impresora para estas fotos se elige en la compu del photobooth: abrí allá la app con <b>OMG Cabina.exe</b>, entrá a Editar este evento, elegí esta cabina y esta sección.</p>':'<p class="muted">Sale en la impresora que elijas en la ventana de impresión. Para imprimir sin ningún cartel, abrí la app con <b>OMG Cabina.exe</b> en Windows.</p>');
   if(rem&&!e.id)return h+'<p class="muted">Guardá el evento y después elegí la impresora.</p>';
   return h+(rem?'':'<label class="chk"><input type="checkbox" id="f_prnsil"'+(pcSilent()?' checked':'')+'> Ocultar el cuadro de diálogo de impresión</label>')+
     '<label class="f">'+(rem?'Impresora de esta compu para las fotos de esta cabina':'Impresora de las fotos de esta compu')+'</label><select id="f_prnsel"></select><p class="muted" id="f_pcst">Buscando el programa…</p>';
 }
 function pcBind(e){
   var c=$('#f_prnsil');if(c)c.onchange=function(){try{localStorage.setItem('omg_prnsil',c.checked?'1':'0')}catch(x){}};
+  var fb=$('#f_pcfind');if(fb){
+    var find=function(avisar){
+      var m=$('#f_pcfm');if(avisar&&m)m.textContent='Buscando…';
+      pcFind().then(function(ok){
+        if(!fb.isConnected)return;
+        if(ok){var box=$('#f_prnpc');if(box){box.innerHTML=prnPcHtml(e);prnPcBind(e)}return}
+        if(avisar&&m)m.textContent='⚠️ El programa no responde. Si abriste OMG Cabina.exe, es una versión anterior: cerralo y abrí el nuevo. Si Chrome pide permiso para conectarse a este equipo, tocá Permitir.';
+      });
+    };
+    fb.onclick=function(){find(true)};find(false);
+  }
   var sel=$('#f_prnsel');if(!sel)return;
   var cab=prnCab(e);
   function paint(){
