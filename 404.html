@@ -1265,7 +1265,7 @@ function renderBooth(){
       (B.pbOn?'<div style="margin-top:14px"><button class="btn big" id="pbstart">'+(B.aiStrip?'📸 ¡Sacate tus fotos!':'📸 Photobooth · 3 fotos')+'</button></div>':'')+
       '</div>';
   }else if(B.step==='options'){
-    h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(B.ev.logo)+'</div><button class="btn ghost sm" id="back">↩︎ Cambiar foto</button></div>'+
+    h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(B.ev.logo)+'</div>'+(redoOn()||B.error?'<button class="btn ghost sm" id="back">↩︎ Cambiar foto</button>':'')+'</div>'+
       '<div class="center" style="min-height:0;padding:0">'+(curFrame()?'<img class="rawprev" id="rawprev" alt="">':'<img class="selfie-prev" src="'+B.selfie+'" alt="">')+
       (B.ev.styles.length<2?'':'<h2 style="margin-top:14px">'+(noOk()?'Tocá tu estilo':'Elegí tu estilo')+'</h2>')+'</div>'+
       (B.ev.styles.length<2?'':'<div class="styles">'+B.ev.styles.map(function(s){return '<div class="sty'+(s.ex?' hasex':'')+(s.key===B.style?' on':'')+'" data-style="'+s.key+'">'+(s.ex?'<img class="ex" src="'+s.ex+'" alt=""><span class="l">'+esc(s.label)+'</span>':'<span class="e">'+s.emoji+'</span>'+esc(s.label))+'</div>'}).join('')+'</div>')+
@@ -1531,7 +1531,7 @@ function renderPB(){
   var h='',n=PB.shots.length;
   if(B.step==='pbcam'){
     h='<div class="pbwrap">'+
-      '<div class="pbrow"><div class="pbcol"><div class="pbhead" id="pbtit">'+pbTitle(Math.min(n,2))+'</div><div class="pbhint" id="pbhint"><span class="hand">👆</span><span>¡Mirá a la cámara!</span></div><div class="pbstage" id="pbstage" style="'+pbStageCss(Math.min(n,2))+'"><video id="pbv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video>'+(B.tiraImg?'<img class="frameov" id="pbfo" alt="" style="object-fit:fill" src="'+pbSlotFrame(Math.min(n,2))+'">':'')+'<div class="pbov" id="pbov"></div><div class="pbflash" id="pbflash"></div></div></div>'+
+      '<div class="pbrow"><div class="pbcol"><div class="pbhint" id="pbhint"><span class="hand">👆</span><span>¡Mirá a la cámara!</span></div><div class="pbstage" id="pbstage" style="'+pbStageCss(Math.min(n,2))+'"><video id="pbv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video>'+(B.tiraImg?'<img class="frameov" id="pbfo" alt="" style="object-fit:fill" src="'+pbSlotFrame(Math.min(n,2))+'">':'')+'<div class="pbov" id="pbov"></div><div class="pbflash" id="pbflash"></div></div><div class="pbhead" id="pbtit" style="visibility:hidden">'+pbTitle(Math.min(n,2))+'</div></div>'+
       '<div class="pbth" id="pbth">'+pbThumbs()+'</div></div>'+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
       '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">📸 ¡Empezar!</button>'+(albBtnOn()?'<button class="btn ghost" id="pbalb">🖼️ Álbum de fotos</button>':'')+(noCancel()?'':'<button class="btn ghost" id="pbcancel">Cancelar</button>')+'</div></div>';
@@ -1549,7 +1549,7 @@ function renderPB(){
       (noCancel()?'':'<button class="btn ghost" id="pbcancel" style="margin-top:14px">Cancelar</button>')+'</div>';
   }else if(B.step==='pbshow'){
     h='<div class="pbwrap"><div class="pbhead">Foto '+(PB.si+1)+' de 3</div><img class="pbshowimg"'+(PB.facing==='user'?' style="--mx:-1"':'')+' src="'+pbCrop(PB.si,1000)+'" alt="">'+
-      '<div class="row" style="justify-content:center"><button class="btn ghost" id="pbredo">↻ Repetir las fotos</button><button class="btn" id="pbnext">Seguir ›</button></div></div>';
+      '<div class="row" style="justify-content:center">'+(redoOn()?'<button class="btn ghost" id="pbredo">↻ Repetir las fotos</button>':'')+'<button class="btn" id="pbnext">Seguir ›</button></div></div>';
   }else if(B.step==='pbresult'){
     var s=B.saved;
     var kk=B.mode==='kiosk';
@@ -1591,7 +1591,7 @@ function bindPB(){
   };
   if(B.step==='pbshow'){
     pbSlideTimer();
-    $('#pbredo').onclick=pbBegin;
+    var rd=$('#pbredo');if(rd)rd.onclick=pbBegin;
     $('#pbnext').onclick=function(){PB.run++;PB.si++;if(PB.si>=3)pbFinish();else renderPB()};
   }
   var pp=$('#pbprint');if(pp)pp.onclick=function(){var n=+$('#pbcop').value||1;PB.copies=n;pbPrint(n)};
@@ -1612,6 +1612,8 @@ function pbOpenCam(){
   }).catch(function(){if(tok===PB.run)pbFallback()});
 }
 function pbFallback(){pbStopCam();B.step='pbnative';renderPB()}
+/* se puede desactivar en el editor: sin repetir fotos */
+function redoOn(){return !(B.ev&&B.ev.redoOn===false)}
 function pbTitle(i){return '📸 Foto <b>'+(i+1)+'</b> de 3'}
 function pbSnap(){
   var hn=$('#pbhint');if(hn)hn.classList.remove('on');
@@ -1625,7 +1627,7 @@ function pbRun(){
     if(tok!==PB.run)return;
     var n=PB.shots.length;
     if(n>=3){pbStopCam();pbAiThenReview();return}
-    var tit=$('#pbtit'),st=$('#pbstage');if(tit)tit.innerHTML=pbTitle(n);var hn=$('#pbhint');if(hn)hn.classList.add('on');if(st)st.style.cssText=pbStageCss(n);var fo=$('#pbfo');if(fo)fo.src=pbSlotFrame(n);
+    var tit=$('#pbtit'),st=$('#pbstage');if(tit){tit.style.visibility='visible';tit.innerHTML=pbTitle(n)}var hn=$('#pbhint');if(hn)hn.classList.add('on');if(st)st.style.cssText=pbStageCss(n);var fo=$('#pbfo');if(fo)fo.src=pbSlotFrame(n);
     var c=gap;
     (function tick(){
       if(tok!==PB.run)return;
@@ -2397,6 +2399,7 @@ function viewForm(){
     '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label>'+
     '</div>'+paneOpen('f','foto')+
     '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos · 620×1844</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única · 1240×1844</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ 2 en 10×15 · 1240×922</option></select><div class="card" id="f_sizes" style="margin:10px 0 14px;padding:12px 14px"></div>'+
+    '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_redo"'+(e.redoOn!==false?' checked':'')+'> Permitir repetir las fotos</label><p class="muted">Si lo desactivás, el invitado no ve “Repetir las fotos” ni “Cambiar foto”.</p>'+
     accOpen('marco','Marco')+
     '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Al imprimir sale una hoja 10×15 para cortar por la mitad: cada foto queda de 10 × 7,5 cm.</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
     '<div id="mk_strip" style="margin-top:12px">'+pbPaneHtml(e)+'</div>'+
@@ -2698,7 +2701,7 @@ function bindForm(){
   var prx=$('#f_prnx'),pry=$('#f_prny'),pre=$('#f_prne');if(prx&&pry){var sv=function(){try{localStorage.setItem('omg_prn',JSON.stringify({x:+prx.value||0,y:+pry.value||0,e:pre?Math.max(0,+pre.value||0):0}))}catch(e){}};prx.oninput=sv;pry.oninput=sv;if(pre)pre.oninput=sv;$('#f_prntest').onclick=function(){prnTest()}}
   var pon=$('#f_printon');if(pon)pon.addEventListener('change',function(){var o=$('#f_printopts');if(o)o.style.display=pon.checked?'':'none'});
   if(A.editing&&A.editing.id){
-    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','printon:printOn','qron:qrOn','dlon:dlOn'].forEach(function(s){
+    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','printon:printOn','qron:qrOn','dlon:dlOn','redo:redoOn'].forEach(function(s){
       var id=s.split(':')[0],key=s.split(':')[1],el=$('#f_'+id);if(!el)return;
       el.addEventListener('change',function(){
         var v=el.checked;el.disabled=true;
@@ -2750,7 +2753,7 @@ function bindForm(){
     if($('#f_aion').checked&&!styles.length){$('#f_err').innerHTML='<div class="err">Con la IA activada elegí al menos un estilo (pestaña IA)</div>';return}
     if(!dtValid()){$('#f_err').innerHTML='<div class="err">Revisá la fecha (DD/MM/AAAA) y la hora (HH:MM, 24 hs) en la pestaña Evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,qrOn:$('#f_qron').checked,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:galRead(),camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:galRead(),camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
     b.disabled=true;b.textContent='Guardando…';var keepTab=TABST.f;
     if($('#f_slug'))d.slug=$('#f_slug').value.trim();
     var isNew=!(A.editing&&A.editing.id),p=isNew?api('createEvent',A.token,d):api('updateEvent',A.token,A.editing.id,d);
