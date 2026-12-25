@@ -747,6 +747,7 @@ function paperGain(img){
     x.drawImage(img,0,0,w,h);var d=x.getImageData(0,0,w,h).data;
     for(var y=0;y<h;y++)for(var q=0;q<w;q++){if(y>1&&(q>1&&q<w-2))continue;for(var z=0;z<3;z++)ch[z].push(d[(y*w+q)*4+z])}
     var m=ch.map(function(a){a.sort(function(p,r){return p-r});return a[a.length>>1]});
+    img._pm=Math.min.apply(null,m);
     if(Math.min.apply(null,m)>=228&&Math.min.apply(null,m)<255)img._pg=m.map(function(v){return Math.min(27,255-v+1)});
   }catch(e){}
   return img._pg;
@@ -1270,7 +1271,30 @@ function frameOpening(F){
   F._op=op;return op;
 }
 /* pic = donde va el dibujo/foto, sig = franja de la firma (dentro de lo que se ve del marco) */
+/* dibujo sobre papel blanco y sin marco: se arma la hoja completa en la medida de impresion (1240 x 1844) con aire en los
+   cuatro lados, para que las redes (4:5 y 3:4) y la impresora no corten el dibujo ni la firma */
+var SOC={top:.085,bot:.085,side:.06,sig:.105,gap:.012};
+function sigHas(){var e=B.ev;return !!(e&&e.sigOn!==false&&((e.sig1||'').trim()||(e.sig2||'').trim()))}
+function socialPage(img){
+  if(curFrame()||B.half)return img;
+  paperGain(img);if(!(img._pm>=228))return img;
+  try{
+    var iw=img.naturalWidth,ih=img.naturalHeight,src=mk(iw,ih),sx=src.getContext('2d');sx.fillStyle='#fff';sx.fillRect(0,0,iw,ih);sx.drawImage(img,0,0);whitenPaper(sx,img,0,0,iw,ih);
+    /* limites reales del dibujo */
+    var w=256,h=Math.round(256*ih/iw),c=mk(w,h),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,w,h);
+    var d=x.getImageData(0,0,w,h).data,cx=new Array(w).fill(0),cy=new Array(h).fill(0),i,j;
+    for(j=0;j<h;j++)for(i=0;i<w;i++){var q=(j*w+i)*4;if(Math.min(d[q],d[q+1],d[q+2])<228){cx[i]++;cy[j]++}}
+    var on=function(v){return v>1},x0=cx.findIndex(on),y0=cy.findIndex(on),x1=w-1-cx.slice().reverse().findIndex(on),y1=h-1-cy.slice().reverse().findIndex(on);
+    if(x0<0||y0<0)return img;
+    x0=Math.max(0,x0-3)/w*iw;y0=Math.max(0,y0-3)/h*ih;x1=Math.min(w,x1+4)/w*iw;y1=Math.min(h,y1+4)/h*ih;
+    var W=1240,H=1844,aw=W*(1-2*SOC.side),at=H*SOC.top,ah=H*(1-SOC.top-SOC.bot-(sigHas()?SOC.sig+SOC.gap:0)),bw=x1-x0,bh=y1-y0,s=Math.min(aw/bw,ah/bh);
+    var p=mk(W,H),px=p.getContext('2d');px.fillStyle='#fff';px.fillRect(0,0,W,H);px.imageSmoothingQuality='high';
+    px.drawImage(src,x0,y0,bw,bh,(W-bw*s)/2,at+(ah-bh*s)/2,bw*s,bh*s);
+    return loadImg(p.toDataURL('image/png')).then(function(o){o._soc=true;o._pg=null;return o}).catch(function(){return img});
+  }catch(e){return img}
+}
 function layoutFor(img,W){
+  if(img._soc&&!curFrame()&&!B.half){var Hs=Math.round(W*1844/1240),sh=Math.round(Hs*SOC.sig);return {W:W,H:Hs,F:null,pic:{x:0,y:0,w:W,h:Hs},sig:sigHas()?{x:0,y:Math.round(Hs*(1-SOC.bot))-sh,w:W,h:sh}:null}}
   var F=curFrame();
   if(F){
     var H=B.half?Math.round(W*halfDims().h/halfDims().w):Math.round(W*F.naturalHeight/F.naturalWidth),o=slotOf(F);
@@ -1594,7 +1618,7 @@ function startGenerate(){
   B.tick=setInterval(function(){i++;var p=$('#phrase');if(p)p.textContent=PHRASES[i%PHRASES.length]},3500);
   (keepFmt()?Promise.resolve({img:B.selfie,faces:null}):facePrep(B.selfieHi||B.selfie,{plain:B.selfie})).then(function(z){return apiR(3,'generateImage',BOOT.ev,B.style,B.name,B.message,z.img,genSize(),z.faces)}).then(function(url){
     clearInterval(B.tick);B.drawing=url;return loadImg(url);
-  }).then(function(img){return keepFmt()?fitRaw(img):img}).then(function(img){playAndSave(img)}).catch(function(e){
+  }).then(function(img){return keepFmt()?fitRaw(img):socialPage(img)}).then(function(img){playAndSave(img)}).catch(function(e){
     clearInterval(B.tick);B.step='options';B.error=e.message;renderBooth();
   });
 }
@@ -2620,6 +2644,7 @@ function viewForm(){
     accOpen('estilos','Estilos')+
     '<p class="muted">Los que puede elegir el invitado.</p>'+
     A.settings.styles.filter(function(s){return !s.raw&&s.key!=='personalizado'}).map(function(s){return '<label class="chk"><input type="checkbox" class="f_sty" value="'+s.key+'"'+(sel.indexOf(s.key)>=0?' checked':'')+'> '+s.emoji+' '+esc(s.label)+'</label>'}).join('')+
+    '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_minibg"'+(e.miniBg?' checked':'')+'> 🌿 Mini detalles del fondo (a prueba)</label><p class="muted">Solo en Caricatura: suma 2 o 3 dibujitos chicos de cosas que se ven en la foto. El resto queda blanco.</p>'+
     '<h3 style="margin-top:16px">Fotos de ejemplo</h3><p class="muted">Las fotitos que ve el invitado al elegir estilo.</p>'+
     (isNew?'<p class="muted">Guardá el evento primero y después volvé acá para personalizar los ejemplos.</p>':
     '<label class="f">Foto base para generar ejemplos</label><input type="file" id="s_exphoto" accept="image/*"> <span class="muted" id="s_exinfo"></span>'+
@@ -2899,7 +2924,7 @@ function bindForm(){
   var prx=$('#f_prnx'),pry=$('#f_prny'),pre=$('#f_prne');if(prx&&pry){var sv=function(){try{localStorage.setItem('omg_prn',JSON.stringify({x:+prx.value||0,y:+pry.value||0,e:pre?Math.max(0,+pre.value||0):0}))}catch(e){}};prx.oninput=sv;pry.oninput=sv;if(pre)pre.oninput=sv;$('#f_prntest').onclick=function(){prnTest()}}
   var pon=$('#f_printon');if(pon)pon.addEventListener('change',function(){var o=$('#f_printopts');if(o)o.style.display=pon.checked?'':'none'});
   if(A.editing&&A.editing.id){
-    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','printon:printOn','qron:qrOn','dlon:dlOn','redo:redoOn'].forEach(function(s){
+    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','printon:printOn','qron:qrOn','dlon:dlOn','redo:redoOn','minibg:miniBg'].forEach(function(s){
       var id=s.split(':')[0],key=s.split(':')[1],el=$('#f_'+id);if(!el)return;
       el.addEventListener('change',function(){
         var v=el.checked;el.disabled=true;
@@ -2951,7 +2976,7 @@ function bindForm(){
     if($('#f_aion').checked&&!styles.length){$('#f_err').innerHTML='<div class="err">Con la IA activada elegí al menos un estilo (pestaña IA)</div>';return}
     if(!dtValid()){$('#f_err').innerHTML='<div class="err">Revisá la fecha (DD/MM/AAAA) y la hora (HH:MM, 24 hs) en la pestaña Evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,albBtn:$('#f_albbtn').checked,cab1Name:$('#f_ncab')?A.cab1:undefined,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:$('#g_on')?galRead():undefined,camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,albBtn:$('#f_albbtn').checked,miniBg:$('#f_minibg').checked,cab1Name:$('#f_ncab')?A.cab1:undefined,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:$('#g_on')?galRead():undefined,camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
     var cur=A.editing||{},isCab=!!cur.cabinOf,cabs=isCab?null:A.cabs||[];
     if(cabs){var gone=(cur.cabins||[]).filter(function(c){return !cabs.some(function(x){return x.id===c.id})});
       if(gone.length&&!confirm('Vas a quitar '+gone.map(function(c){return c.name}).join(', ')+' y se borra su configuración (las fotos quedan en la galería). ¿Seguir?'))return}
@@ -3023,7 +3048,7 @@ function aiPhotoBind(){
     }).then(function(z){
       msg.textContent=(z.n?'Encontré '+z.n+(z.n===1?' cara':' caras')+'. ':'')+'Dibujando con IA… puede tardar un minuto. No cierres esta pantalla.';
       return apiR(3,'generateImage',id,sty,'','',z.img,genSize(),z.faces);
-    }).then(loadImg).then(function(img){return keepFmt()?fitRaw(img):img}).then(function(img){
+    }).then(loadImg).then(function(img){return keepFmt()?fitRaw(img):socialPage(img)}).then(function(img){
       if(!wantVideo)return {img:img,video:null};
       msg.textContent='Grabando el video del dibujo…';
       var L=layoutFor(img,720);cv.width=L.W;cv.height=L.H;cv.style.display='block';cv.style.margin='12px auto';
