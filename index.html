@@ -250,6 +250,8 @@ function api(fn){
   else if(fn==='pbEnhance'){if(args[3]===undefined)args[3]='';args[4]=getDk()}
   else if(fn==='savePhoto'&&args[1])args[1].dk=getDk();
   else if(fn==='addVideo'&&args[2])args[2].dk=getDk();
+  else if(fn==='askPrint'||fn==='printDone')args[2]=getDk();
+  else if(fn==='printJobs')args[1]=getDk();
   if(BOOT.api){
     return fetch(BOOT.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args})}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(cleanErr(j.e||'Error'));return j.v}).catch(function(e){throw new Error(cleanErr(e))});
   }
@@ -285,6 +287,13 @@ function qFlush(){
   if(navigator.onLine===false){qBadge();return}
   qop('q','all').then(function(a){Q.n=a.length;qBadge();a.forEach(function(it){
     if(!it||Q.busy[it.id])return;
+    if(it.rp){
+      /* pedido de impresion para la compu del photobooth */
+      if((Q.fail[it.id]||0)>=4||Date.now()-it.t>3*3600000){qop('q','del',it.id).then(qUpdate).catch(function(){});return}
+      Q.busy[it.id]=1;
+      api('askPrint',it.ev,it.rp).then(function(){return qop('q','del',it.id)}).catch(function(e){if(!isTransient(e))Q.fail[it.id]=(Q.fail[it.id]||0)+1}).then(function(){delete Q.busy[it.id];qUpdate()});
+      return;
+    }
     if(it.vid){
       /* el video espera a que su foto este guardada */
       if(Q.busy[it.vid]||a.some(function(x){return x&&x.id===it.vid}))return;
@@ -1844,7 +1853,7 @@ function pbAiThenReview(){
 }
 /* con impresion directa la hoja se manda antes de mostrar las fotos: mientras se ven, ya esta saliendo.
    Con el cuadro de impresion del navegador o del iPad se espera al final, porque taparia la pantalla */
-function autoEarly(){return !!(printOk()&&B.mode==='kiosk'&&B.ev&&B.ev.pb&&B.ev.pb.auto&&pcHas()&&pcSilent()&&PC.name)}
+function autoEarly(){return !!(!isRemote()&&printOk()&&B.mode==='kiosk'&&B.ev&&B.ev.pb&&B.ev.pb.auto&&pcHas()&&pcSilent()&&PC.name)}
 function pbReview(){
   B.step='pbshow';PB.si=0;PB.early=false;
   /* si el invitado puede repetir las fotos, se espera a que las acepte para no gastar papel */
@@ -1871,7 +1880,14 @@ function pbCompose(){
   y.drawImage(strip,6,0);y.drawImage(strip,620-17,0);
   return {strip:strip.toDataURL('image/jpeg',0.93),sheet:sheet.toDataURL('image/jpeg',0.95)};
 }
-function pbPrint(n){printUrl(PB.sheetUrl,n)}
+/* cabina sin impresora propia (iPad): el pedido va a la compu del photobooth, que lo imprime en su segunda impresora */
+function isRemote(){return !!(B&&B.mode==='kiosk'&&B.ev&&B.ev.pb&&B.ev.pb.remote&&printOk())}
+function remoteSend(kind,n){
+  var job={j:newPid(),pid:B.pid,n:Math.max(1,Math.min(20,n||1)),kind:kind,twin:B.ev.frameTwin!==false},ev=BOOT.ev,k='r'+job.j;
+  qop('q','put',k,{id:k,ev:ev,rp:job,t:Date.now()}).then(function(){qFlush()}).catch(function(){apiR(3,'askPrint',ev,job).catch(function(e){toast('No pude mandar a imprimir: '+e.message)})});
+  toast('🖨 Enviada a la impresora');
+}
+function pbPrint(n){if(isRemote()){remoteSend('hoja',n);return}printUrl(PB.sheetUrl,n)}
 /* cola de impresion: una a la vez (si no, Chrome abre el cuadro de impresion en la segunda) */
 var PRN={busy:false,q:[]};
 /* formato 1200x900: hoja 10x15 (1200x1800) con la foto dos veces para cortar por la mitad (la vertical se gira) */
@@ -1886,6 +1902,7 @@ function toPortrait(url){return loadImg(url).then(function(im){
   var c=mk(h,w),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,h,w);x.translate(h,0);x.rotate(Math.PI/2);x.drawImage(im,0,0);
   return c.toDataURL('image/jpeg',0.95)})}
 function printFinal(url,n){
+  if(isRemote()){remoteSend(B.half?'half':'foto',n);return}
   if(!(B.ev&&B.half)){toPortrait(url).then(function(u){printUrl(u,n)}).catch(function(){printUrl(url,n)});return}
   halfSheet(url,B.ev.frameTwin!==false).then(function(u){printUrl(u,n)}).catch(function(){printUrl(url,n)})
 }
@@ -1912,18 +1929,25 @@ function beep(f,d,v){try{var A=window.AudioContext||window.webkitAudioContext;if
 function beepTick(){beep(880,0.16)}
 function beepShot(){beep(1320,0.14,0.45);setTimeout(function(){beep(1760,0.28,0.45)},130)}
 document.addEventListener('pointerdown',function(){try{if(BEEP.c&&BEEP.c.state==='suspended')BEEP.c.resume();else if(!BEEP.c)beep(20,0.01,0.0001)}catch(e){}},true);
-function prnAdj(){try{var c=JSON.parse(localStorage.getItem('omg_prn')||'null');if(!c)return {x:0,y:0,e:0};return {x:+c.x||0,y:+c.y||0,e:(c.e===undefined||c.e===null||c.e==='')?0:Math.max(0,+c.e||0)}}catch(e){return {x:0,y:0,e:0}}}
-function prnTest(){
+/* cada impresora tiene sus propios ajustes: la de esta compu (cab vacio) y una por cabina remota */
+function rpAll(){try{return JSON.parse(localStorage.getItem('omg_rp')||'{}')||{}}catch(e){return {}}}
+function rpSet(cab,o){var a=rpAll(),c=a[cab]||{};for(var k in o)c[k]=o[k];a[cab]=c;try{localStorage.setItem('omg_rp',JSON.stringify(a))}catch(e){}}
+function mainPrn(){try{return localStorage.getItem('omg_mainprn')||''}catch(e){return ''}}
+function prnAdj(cab){try{var c=cab?(rpAll()[cab]||null):JSON.parse(localStorage.getItem('omg_prn')||'null');if(!c)return {x:0,y:0,e:0};return {x:+c.x||0,y:+c.y||0,e:(c.e===undefined||c.e===null||c.e==='')?0:Math.max(0,+c.e||0)}}catch(e){return {x:0,y:0,e:0}}}
+function prnTest(cab){
   var c=mk(1240,1844),g=c.getContext('2d');g.fillStyle='#d9d9d9';g.fillRect(0,0,1240,1844);
   g.fillStyle='#000';g.fillRect(0,0,1240,3);g.fillRect(0,1841,1240,3);g.fillRect(0,0,3,1844);g.fillRect(1237,0,3,1844);
   g.strokeStyle='#000';g.lineWidth=4;g.font='bold 34px sans-serif';g.fillStyle='#000';g.textAlign='center';
   [0,620].forEach(function(ox,i){g.strokeRect(ox+30,30,560,1784);g.beginPath();g.moveTo(ox+310,30);g.lineTo(ox+310,1814);g.moveTo(ox+30,922);g.lineTo(ox+590,922);g.stroke();g.fillText('TIRA '+(i+1),ox+310,900)});
   g.fillText('Prueba de centrado',620,60);
-  printUrl(c.toDataURL('image/jpeg',0.95),1);
+  var u=c.toDataURL('image/jpeg',0.95);
+  if(!cab){printUrl(u,1);return}
+  var cfg=rpAll()[cab]||{};if(!cfg.p){toast('Primero elegí la impresora');return}
+  pcPrint(u,1,cab).then(function(){toast('Hoja de prueba enviada a '+cfg.p)},function(e){toast(e.message)});
 }
 /* "llenar": usa el papel que tenga la impresora y estira la foto hasta los bordes (como el visor de fotos de Windows).
    "fijo": hoja de 1240 x 1844 px a 300 dpi (medida real de la DNP) */
-function prnFit(){try{return localStorage.getItem('omg_prnfit')==='fijo'?'fijo':'llenar'}catch(e){return 'llenar'}}
+function prnFit(cab){try{return (cab?(rpAll()[cab]||{}).fit:localStorage.getItem('omg_prnfit'))==='fijo'?'fijo':'llenar'}catch(e){return 'llenar'}}
 function prnDoc(u,n,fit,tr,eg){
   var w=fit==='fijo'?'4.1333in':'100vw',h=fit==='fijo'?'6.146in':'100vh',imgs='';for(var i=0;i<n;i++)imgs+='<div class="pg"><img src="'+u+'"></div>';
   return '<!doctype html><html><head><style>@page{'+(fit==='fijo'?'size:4.1333in 6.1467in;':'')+'margin:0}html,body{margin:0;padding:0}.pg{width:'+w+';height:'+h+';overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}img{display:block;position:relative;left:-'+eg+'in;top:-'+eg+'in;width:calc('+w+' + '+(2*eg)+'in);height:calc('+h+' + '+(2*eg)+'in);max-width:none;object-fit:'+(fit==='fijo'?'fill':'cover')+';transform:'+tr+'}'+
@@ -1940,23 +1964,91 @@ function pcSilent(){try{return localStorage.getItem('omg_prnsil')!=='0'}catch(e)
 function pcCheck(ms){
   if(!pcHas())return Promise.resolve(false);
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},ms||4000);
-  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.name=j.impresora||'';return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
+  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.ver=j.version||1;PC.list=j.impresoras||[];PC.def=j.impresora||'';PC.name=mainPrn()||PC.def;return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
 }
-function pcPrint(url,n){
-  var a=prnAdj();
+function pcPrint(url,n,cab){
+  var a=prnAdj(cab),p=cab?(rpAll()[cab]||{}).p||'':mainPrn();
   return fetch(url).then(function(r){return r.blob()}).then(function(b){
-    return fetch(PC.url+'/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b});
+    return fetch(PC.url+'/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(cab)+(p?'&p='+encodeURIComponent(p):''),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b});
   }).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'No se pudo imprimir')});
 }
-function pcHtml(){
-  return '<h3 style="margin-top:14px">🖨️ Impresión directa (solo este equipo)</h3>'+(pcHas()?
-    '<label class="chk"><input type="checkbox" id="f_prnsil"'+(pcSilent()?' checked':'')+'> Ocultar el cuadro de diálogo de impresión</label><p class="muted" id="f_pcst">Buscando el programa…</p>':
-    '<p class="muted">Para imprimir sin que aparezca ningún cartel, abrí la app con el programa <b>OMG Cabina.exe</b> en Windows.</p>');
+/* ---- la compu del photobooth imprime lo que mandan las cabinas remotas (iPad) en la impresora elegida ---- */
+var RP={busy:false,tries:{},warned:0};
+function rpDone(){try{return JSON.parse(localStorage.getItem('omg_rpdone')||'[]')||[]}catch(e){return []}}
+function rpMark(j){var l=rpDone();l.push(j);try{localStorage.setItem('omg_rpdone',JSON.stringify(l.slice(-300)))}catch(e){}}
+function rpMains(){var a=rpAll(),m=[];Object.keys(a).forEach(function(k){if(a[k].p&&a[k].m&&m.indexOf(a[k].m)<0)m.push(a[k].m)});return m.slice(-5)}
+function rpJob(job){
+  return api('getPhoto',job.ev,job.pid).catch(function(e){if(/No encontramos/i.test(e.message))return null;throw e}).then(function(p){
+    if(!p)return false; /* la foto todavia se esta subiendo: se vuelve a mirar en el proximo turno */
+    var fid=job.kind==='hoja'?p.sheetId:p.imageId;if(!fid)throw new Error('La foto no tiene hoja para imprimir');
+    return api('getFileData',job.ev,fid).then(function(f){
+      var u='data:'+f.mime+';base64,'+f.b64;
+      return job.kind==='half'?halfSheet(u,job.twin):job.kind==='foto'?toPortrait(u):u;
+    }).then(function(u){return pcPrint(u,job.n,job.cab)}).then(function(){rpMark(job.j);return true});
+  });
 }
-function pcBind(){
-  var c=$('#f_prnsil');if(!c)return;
-  c.onchange=function(){try{localStorage.setItem('omg_prnsil',c.checked?'1':'0')}catch(e){}};
-  pcCheck(15000).then(function(ok){var t=$('#f_pcst');if(t)t.textContent=ok?(PC.name?'✅ Conectado. Imprime en: '+PC.name+' (la predeterminada de Windows).':'⚠️ Conectado, pero Windows no tiene una impresora predeterminada.'):'⚠️ No encuentro el programa. Cerrá la app y abrila con OMG Cabina.exe. Si Chrome pide permiso para conectarse a este equipo, tocá Permitir.'});
+function rpRun(){
+  var mains=rpMains();if(!mains.length)return Promise.resolve();
+  return pcCheck().then(function(ok){
+    if(!ok)return;
+    if(PC.ver<3){if(!RP.warned++)toast('Para la segunda impresora abrí la app con el OMG Cabina.exe nuevo');return}
+    return api('printJobs',mains).then(function(jobs){
+      var cfg=rpAll(),done=rpDone(),fin=[],chain=Promise.resolve();
+      (jobs||[]).forEach(function(job){
+        if(done.indexOf(job.j)>=0){fin.push(job);return}
+        if(!cfg[job.cab]||!cfg[job.cab].p)return;
+        chain=chain.then(function(){
+          return rpJob(job).then(function(ok){if(ok)fin.push(job)}).catch(function(e){
+            var t=RP.tries[job.j]=(RP.tries[job.j]||0)+1;
+            if(t>=3){rpMark(job.j);fin.push(job);toast('No pude imprimir una foto de la otra cabina: '+e.message)}
+          });
+        });
+      });
+      return chain.then(function(){
+        var por={};fin.forEach(function(x){(por[x.ev]=por[x.ev]||[]).push(x.j)});
+        return Promise.all(Object.keys(por).map(function(ev){return api('printDone',ev,por[ev])}));
+      });
+    });
+  });
+}
+function rpTick(){
+  if(RP.busy||!pcHas()||!getDk()||navigator.onLine===false||!rpMains().length)return;
+  RP.busy=true;
+  var run=function(){return rpRun().catch(function(){}).then(function(){RP.busy=false})};
+  /* con dos ventanas abiertas imprime una sola */
+  if(navigator.locks)navigator.locks.request('omg_rp',{ifAvailable:true},function(l){if(!l){RP.busy=false;return}return run()});else run();
+}
+setInterval(rpTick,6000);
+/* ---- opciones de impresora en Editar ---- */
+function prnCab(e){return e.prnRemote&&e.id?e.id:''}
+function pcHtml(e){
+  var rem=!!e.prnRemote,h='<h3 style="margin-top:14px">🖨️ Impresora</h3>';
+  if(!pcHas())return h+(rem?'<p class="muted">La impresora para estas fotos se elige en la compu del photobooth: abrí allá la app con <b>OMG Cabina.exe</b>, entrá a Editar este evento, elegí esta cabina y esta sección.</p>':'<p class="muted">Sale en la impresora que elijas en la ventana de impresión. Para imprimir sin ningún cartel, abrí la app con <b>OMG Cabina.exe</b> en Windows.</p>');
+  if(rem&&!e.id)return h+'<p class="muted">Guardá el evento y después elegí la impresora.</p>';
+  return h+(rem?'':'<label class="chk"><input type="checkbox" id="f_prnsil"'+(pcSilent()?' checked':'')+'> Ocultar el cuadro de diálogo de impresión</label>')+
+    '<label class="f">'+(rem?'Impresora de esta compu para las fotos de esta cabina':'Impresora de las fotos de esta compu')+'</label><select id="f_prnsel"></select><p class="muted" id="f_pcst">Buscando el programa…</p>';
+}
+function pcBind(e){
+  var c=$('#f_prnsil');if(c)c.onchange=function(){try{localStorage.setItem('omg_prnsil',c.checked?'1':'0')}catch(x){}};
+  var sel=$('#f_prnsel');if(!sel)return;
+  var cab=prnCab(e);
+  function paint(){
+    var cur=cab?(rpAll()[cab]||{}).p||'':mainPrn(),l=(PC.list||[]).slice();if(cur&&l.indexOf(cur)<0)l.push(cur);
+    sel.innerHTML='<option value="">'+(cab?'— No imprimir acá —':'La predeterminada de Windows'+(PC.def?' ('+esc(PC.def)+')':''))+'</option>'+l.map(function(n){return '<option value="'+esc(n)+'"'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+  }
+  paint();
+  sel.onchange=function(){
+    if(!cab){try{localStorage.setItem('omg_mainprn',sel.value)}catch(x){}PC.name=sel.value||PC.def;return}
+    rpSet(cab,{m:e.cabinOf||e.id,p:sel.value});
+    if(sel.value&&!getDk())api('authDevice',A.token).then(setDk).catch(function(x){toast(x.message)});
+    toast(sel.value?'Listo: esta compu imprime esas fotos en '+sel.value:'Esta compu ya no imprime las fotos de esta cabina');
+  };
+  pcCheck(15000).then(function(ok){
+    var t=$('#f_pcst');if(!t||!sel.isConnected)return;paint();
+    t.textContent=!ok?'⚠️ No encuentro el programa. Cerrá la app y abrila con OMG Cabina.exe. Si Chrome pide permiso para conectarse a este equipo, tocá Permitir.':
+      PC.ver<3?'⚠️ Este OMG Cabina.exe es anterior: para elegir impresora cerralo y abrí el nuevo.':
+      (PC.list.length?'✅ Conectado.'+(cab?' Dejá la compu con la app abierta durante el evento.':''):'⚠️ Conectado, pero Windows no muestra ninguna impresora.');
+  });
 }
 /* al abrir: si Chrome pide permiso, que lo pida antes del evento y no en la primera foto */
 if(pcHas()&&pcSilent())setTimeout(function(){pcCheck(60000)},1500);
@@ -2000,6 +2092,7 @@ function playAndSave(img){
   /* la foto se sube mientras corre la animacion; el video va despues */
   var pid=B.pid;B.final=composeFinal(img);
   doSave({name:B.name,style:B.style,email:B.email,image:B.final,video:null,videoExt:'',videoLater:!!pickMime()},'result',pid);
+  if(isRemote()&&B.ev.pb.auto){B.autoFor=B.final;remoteSend(B.half?'half':'foto',B.ev.pb.copies||1)}
   /* impresion directa: sale unos segundos antes de que termine el dibujo, para que el papel llegue junto con el final */
   if(autoEarly()){var fin=B.final;B.autoFor=fin;setTimeout(function(){if(B.ev)printFinal(fin,B.ev.pb.copies||1)},Math.max(0,(DRAW_SECS.lines+DRAW_SECS.color-6)*1000))}
   var L=layoutFor(img,720),F=L.F,cv=$('#cv');
@@ -2423,7 +2516,7 @@ function accSum(){
   set('custom',on('f_stypers')?'Activado':'Apagado');
   set('firma',on('f_sigon')?([v('f_sig1'),v('f_sig2')].filter(Boolean).join(' · ')||'Prendida'):'Apagada');
   set('aphoto','Subir una foto y aplicarle un estilo');
-  set('print',on('f_printon')?('Copias: '+(v('f_pbcopies')||1)+(on('f_pbauto')?' · automática':'')):'Sin impresión');
+  set('print',on('f_printon')?('Copias: '+(v('f_pbcopies')||1)+(on('f_pbauto')?' · automática':'')+(on('f_prnremote')?' · en la compu':'')):'Sin impresión');
   set('qr',v('f_endsecs')+' s · '+(on('f_qron')?'Con QR':'Sin QR')+' · '+(on('f_dlon')?'con botones':'sin botones'));
   var ev0=$('#f_endv');if(ev0)ev0.textContent=v('f_endsecs')+' s';
   set('mail',on('f_email')?'Pide el email al invitado':'No pide email');
@@ -2489,17 +2582,27 @@ function pbPaneHtml(e){
 }
 function printPaneHtml(e){
   var pon=e.printOn!==false;
-  return '<label class="chk"><input type="checkbox" id="f_printon"'+(pon?' checked':'')+'> Este evento tiene impresión</label><p class="muted">Si lo desactivás, el invitado no ve el botón Imprimir, ni las copias, ni la hoja para imprimir.</p><div id="f_printopts" style="'+(pon?'':'display:none')+'"><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. La impresora se elige en la ventana de impresión del navegador.</p>'+
+  return '<label class="chk"><input type="checkbox" id="f_printon"'+(pon?' checked':'')+'> Este evento tiene impresión</label><p class="muted">Si lo desactivás, el invitado no ve el botón Imprimir, ni las copias, ni la hoja para imprimir.</p><div id="f_printopts" style="'+(pon?'':'display:none')+'"><p class="muted">Al final aparece el botón Imprimir con la cantidad de copias. Cada copia sale en papel de 10 × 15 cm (4 × 6 pulgadas): en Photobooth con tira, una hoja con 2 tiras; en los demás, la foto. </p>'+
     '<div class="grid g2"><div><label class="f">Copias por defecto</label>'+(function(){var o='',v=e.pbCopies?Math.round(e.pbCopies):1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return '<select id="f_pbcopies">'+o+'</select>'})()+'</div>'+
     '<div><label class="f">Imprimir solo al terminar</label><label class="chk"><input type="checkbox" id="f_pbauto"'+(e.pbAuto?' checked':'')+'> Mandar a imprimir automáticamente</label></div></div>'+
-    pcHtml()+'<p class="muted">Sale en la impresora que esté como predeterminada en Windows, con el papel que tenga configurado.</p>'+
+    '<label class="chk"><input type="checkbox" id="f_prnremote"'+(e.prnRemote?' checked':'')+'> Imprimir en la compu del photobooth (segunda impresora)</label><p class="muted">Para el iPad u otra cabina sin impresora: sus fotos salen por una impresora conectada a la compu del photobooth. Automático y copias funcionan igual.</p><div id="f_prnpc">'+prnPcHtml(e)+'</div></div>';
+}
+function prnPcHtml(e){
+  var cab=prnCab(e);if(e.prnRemote&&(!pcHas()||!cab))return pcHtml(e);
+  return pcHtml(e)+
     '<h3 style="margin-top:14px">🎯 Centrado de la impresión (solo este equipo)</h3><p class="muted">Si las tiras salen corridas, imprimí la hoja de prueba y ajustá. Valores en píxeles de la hoja (1240 × 1844): positivo mueve a la derecha / hacia abajo, negativo a la izquierda / hacia arriba. Viene en 0.</p>'+
-    '<label class="f">Tamaño al imprimir</label><select id="f_prnfit"><option value="llenar"'+(prnFit()==='llenar'?' selected':'')+'>Ajustar a la hoja de la impresora (recomendado)</option><option value="fijo"'+(prnFit()==='fijo'?' selected':'')+'>Tamaño fijo DNP 1240 × 1844</option></select><p class="muted">“Ajustar” llena todo el papel que tenga configurado la impresora en Windows. Para la DNP, dejá el papel en (4x6).</p>'+
-    '<div class="grid g2"><div><label class="f">Horizontal (px)</label><input type="number" id="f_prnx" step="2" value="'+prnAdj().x+'"></div><div><label class="f">Vertical (px)</label><input type="number" id="f_prny" step="2" value="'+prnAdj().y+'"></div></div>'+
-    '<div class="grid g2"><div><label class="f">Agrandar la hoja extra (px por lado, normalmente 0)</label><input type="number" id="f_prne" step="2" min="0" max="60" value="'+prnAdj().e+'"></div><div></div></div><p class="muted">La DNP imprime un poquito más que 10 × 15 y recorta el sobrante. Si ves una rayita blanca en los bordes, subí este número de a 2 (la imagen se agranda por todos los lados). Si se corta demasiado del diseño, bajalo. Viene en 0 porque los diseños ya están en la medida real de la DNP (1240 × 1844).</p>'+
+    '<label class="f">Tamaño al imprimir</label><select id="f_prnfit"><option value="llenar"'+(prnFit(cab)==='llenar'?' selected':'')+'>Ajustar a la hoja de la impresora (recomendado)</option><option value="fijo"'+(prnFit(cab)==='fijo'?' selected':'')+'>Tamaño fijo DNP 1240 × 1844</option></select><p class="muted">“Ajustar” llena todo el papel que tenga configurado la impresora en Windows. Para la DNP, dejá el papel en (4x6).</p>'+
+    '<div class="grid g2"><div><label class="f">Horizontal (px)</label><input type="number" id="f_prnx" step="2" value="'+prnAdj(cab).x+'"></div><div><label class="f">Vertical (px)</label><input type="number" id="f_prny" step="2" value="'+prnAdj(cab).y+'"></div></div>'+
+    '<div class="grid g2"><div><label class="f">Agrandar la hoja extra (px por lado, normalmente 0)</label><input type="number" id="f_prne" step="2" min="0" max="60" value="'+prnAdj(cab).e+'"></div><div></div></div><p class="muted">La DNP imprime un poquito más que 10 × 15 y recorta el sobrante. Si ves una rayita blanca en los bordes, subí este número de a 2 (la imagen se agranda por todos los lados). Si se corta demasiado del diseño, bajalo. Viene en 0 porque los diseños ya están en la medida real de la DNP (1240 × 1844).</p>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_prntest" type="button">🖨 Imprimir hoja de prueba</button>'+
     '<a class="btn sm ghost" id="f_prnwin" href="ms-settings:printers" style="text-decoration:none">⚙️ Abrir impresoras de Windows</a></div>'+
-    '<p class="muted">El botón de impresoras abre “Impresoras y escáneres” de Windows (solo funciona en Windows; Chrome puede pedirte permiso para abrirlo). Ahí elegís la DS-RX1, la dejás como predeterminada y entrás a “Preferencias de impresión” para cambiar papel, calidad o brillo. Una página web no puede abrir las preferencias de una impresora en particular.</p></div>';
+    '<p class="muted">El botón de impresoras abre “Impresoras y escáneres” de Windows (solo funciona en Windows; Chrome puede pedirte permiso para abrirlo). Ahí elegís la impresora y entrás a “Preferencias de impresión” para cambiar papel, calidad o brillo. Una página web no puede abrir las preferencias de una impresora en particular.</p>';
+}
+function prnPcBind(e){
+  pcBind(e);
+  var cab=prnCab(e),pfit=$('#f_prnfit'),prx=$('#f_prnx'),pry=$('#f_prny'),pre=$('#f_prne');
+  if(pfit)pfit.onchange=function(){if(cab)rpSet(cab,{fit:pfit.value});else try{localStorage.setItem('omg_prnfit',pfit.value)}catch(x){}};
+  if(prx&&pry){var sv=function(){var o={x:+prx.value||0,y:+pry.value||0,e:pre?Math.max(0,+pre.value||0):0};if(cab)rpSet(cab,o);else try{localStorage.setItem('omg_prn',JSON.stringify(o))}catch(x){}};prx.oninput=sv;pry.oninput=sv;if(pre)pre.oninput=sv;$('#f_prntest').onclick=function(){prnTest(cab)}}
 }
 function pbDetect(im){
   var w=200,h=600,c=mk(w,h),x=c.getContext('2d');x.drawImage(im,0,0,w,h);
@@ -2999,11 +3102,13 @@ function bindForm(){
   fh.onchange=function(){if(!fh.files[0])return;downscale(fh.files[0],1844,'image/png').then(function(d){A.frameHData=d;A.fs=A.fs||{};A.fs.h=null;frAuto('h',d);var p=$('#f_prevh');p.src=d;p.style.display='block'}).catch(function(e){toast(e.message)})};
   var rmh=$('#f_rmframeh');if(rmh)rmh.onclick=function(){A.frameHData=null;$('#f_prevh').style.display='none';toast('El marco horizontal se quita al guardar')};
   var rm=$('#f_rmframe');if(rm)rm.onclick=function(){A.frameData=null;var p=$('#f_prev');p.style.display='none';toast('El marco se quita al guardar')};
-  var pfit=$('#f_prnfit');if(pfit)pfit.onchange=function(){try{localStorage.setItem('omg_prnfit',pfit.value)}catch(e){}};
-  var prx=$('#f_prnx'),pry=$('#f_prny'),pre=$('#f_prne');if(prx&&pry){var sv=function(){try{localStorage.setItem('omg_prn',JSON.stringify({x:+prx.value||0,y:+pry.value||0,e:pre?Math.max(0,+pre.value||0):0}))}catch(e){}};prx.oninput=sv;pry.oninput=sv;if(pre)pre.oninput=sv;$('#f_prntest').onclick=function(){prnTest()}}
+  var prem=$('#f_prnremote');if(prem){
+    prnPcBind(A.editing||{});
+    prem.addEventListener('change',function(){var e=A.editing||(A.editing={});e.prnRemote=prem.checked;$('#f_prnpc').innerHTML=prnPcHtml(e);prnPcBind(e)});
+  }
   var pon=$('#f_printon');if(pon)pon.addEventListener('change',function(){var o=$('#f_printopts');if(o)o.style.display=pon.checked?'':'none'});
   if(A.editing&&A.editing.id){
-    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','printon:printOn','qron:qrOn','dlon:dlOn','redo:redoOn','minibg:miniBg'].forEach(function(s){
+    ['aion:aiOn','email:askEmail','video:makeVideo','sigon:sigOn','pbauto:pbAuto','prnremote:prnRemote','printon:printOn','qron:qrOn','dlon:dlOn','redo:redoOn','minibg:miniBg'].forEach(function(s){
       var id=s.split(':')[0],key=s.split(':')[1],el=$('#f_'+id);if(!el)return;
       el.addEventListener('change',function(){
         var v=el.checked;el.disabled=true;
@@ -3055,7 +3160,7 @@ function bindForm(){
     if($('#f_aion').checked&&!styles.length){$('#f_err').innerHTML='<div class="err">Con la IA activada elegí al menos un estilo (pestaña IA)</div>';return}
     if(!dtValid()){$('#f_err').innerHTML='<div class="err">Revisá la fecha (DD/MM/AAAA) y la hora (HH:MM, 24 hs) en la pestaña Evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,albBtn:$('#f_albbtn').checked,miniBg:$('#f_minibg').checked,cab1Name:$('#f_ncab')?A.cab1:undefined,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:$('#g_on')?galRead():undefined,camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,prnRemote:$('#f_prnremote').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,albBtn:$('#f_albbtn').checked,miniBg:$('#f_minibg').checked,cab1Name:$('#f_ncab')?A.cab1:undefined,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:$('#g_on')?galRead():undefined,camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
     var cur=A.editing||{},isCab=!!cur.cabinOf,cabs=isCab?null:A.cabs||[];
     if(cabs){var gone=(cur.cabins||[]).filter(function(c){return !cabs.some(function(x){return x.id===c.id})});
       if(gone.length&&!confirm('Vas a quitar '+gone.map(function(c){return c.name}).join(', ')+' y se borra su configuración (las fotos quedan en la galería). ¿Seguir?'))return}
