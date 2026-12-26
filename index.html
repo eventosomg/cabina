@@ -140,6 +140,8 @@ details.more{margin-top:8px}details.more>summary{display:none}
 @keyframes pbfl{0%{opacity:.95}100%{opacity:0}}
 .pbrow{display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap}
 .pbrow .pbstage{width:min(74vw,calc(70vh*1.33))}
+/* pantalla apaisada: Empezar usa el lugar de "Foto 1 de 3" (que ahi todavia no se ve) y queda aire abajo por si la cabina tiene marco */
+@media(orientation:landscape){.pbwrap{padding-top:8px;padding-bottom:7vh}.pbrow+.row{margin-top:-58px;position:relative;z-index:3}}
 .pbmini{position:relative;height:min(56vh,480px);aspect-ratio:1/3;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 .pbmini .ms{position:absolute;box-sizing:border-box;background:#d9d9e3}
 .pbth .pbmini img.ms{border:0;border-radius:0;height:auto}
@@ -1695,7 +1697,7 @@ var PB={stream:null,shots:[],facing:'user',run:0,si:0,stripUrl:'',sheetUrl:'',de
 function pbSlot(i){return B.ev.pb.slots[Math.min(i,2)]}
 function pbAspect(i){var s=pbSlot(i);return (s.w*620)/(s.h*1844)}
 /* tamaño exacto del visor: misma proporcion que el cuadradito de la foto, sin recortes extra */
-function pbStageCss(i){var a=pbAspect(i);return 'aspect-ratio:'+a+';max-height:none;width:min(74vw,calc(70vh*'+a+'))'}
+function pbStageCss(i){var a=pbAspect(i);return 'aspect-ratio:'+a+';max-height:none;width:min(74vw,calc(70vh*'+a+'),calc((92vh - 156px)*'+a+'))'}
 /* camara elegida en el editor del evento (o la ultima elegida en este equipo) */
 function camDev(){try{var c=JSON.parse(localStorage.getItem('omg_cam')||'null');return (c&&c.id)?c:null}catch(x){return null}}
 function camPref(){
