@@ -1775,7 +1775,8 @@ function renderPB(){
     var s=B.saved;
     var kk=B.mode==='kiosk';
     if(kk){
-      var side=(B.error&&!s)?'<div class="err">'+esc(B.error)+'</div>':(!qrOn()?(s?'':'<div class="spinner" style="margin:6px auto"></div><p style="font-size:20px;font-weight:700;margin:0">Guardando tu foto…</p>'):(s&&B.dlu)?'<div class="qr">'+qrSvg(B.dlu)+'</div><p style="font-size:20px;font-weight:700;margin:0">Escaneá el QR para descargar tu foto 📲</p>':'<div class="spinner" style="margin:6px auto"></div><p style="font-size:20px;font-weight:700;margin:0">Preparando tu foto para descargar…</p>');
+      /* el QR sale al instante: el link ya esta definido y, si la foto todavia se esta subiendo, la pagina del celular la espera */
+      var side=(qrOn()&&B.dlu)?'<div class="qr">'+qrSvg(B.dlu)+'</div><p style="font-size:20px;font-weight:700;margin:0">Escaneá el QR para descargar tu foto 📲</p>'+(B.error&&!s?'<p class="muted" style="margin:0">Hay poca señal: guardá el link, tu foto aparece ahí apenas termine de subirse.</p>':''):(B.error&&!s)?'<div class="err">'+esc(B.error)+'</div>':s?'':'<div class="spinner" style="margin:6px auto"></div><p style="font-size:20px;font-weight:700;margin:0">Guardando tu foto…</p>';
       h='<div class="center" style="padding:16px"><h2>¡Quedó genial! 🎉</h2><div class="pbres"><img class="final" src="'+PB.stripUrl+'" alt="Tu tira"><div class="pbq">'+side+
         (printUi()?'<div class="row" style="justify-content:center;align-items:center"><label class="muted" for="pbcop">Copias</label><select id="pbcop" style="width:auto">'+(function(){var o='',v=PB.copies||B.ev.pb.copies||1;for(var i=1;i<=10;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+'</option>';return o})()+'</select><button class="btn" id="pbprint">🖨 Imprimir</button></div>':'')+
         '<button class="btn ghost sm" id="pbagain">📸 Hacer otra foto</button></div></div></div><div class="cdbar"><i id="cdi"></i></div>';
