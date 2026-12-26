@@ -2577,7 +2577,7 @@ function renderAdmin(){
   bindAdmin();
 }
 function viewEvents(){
-  var h='<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Tus eventos</h2><button class="btn" id="newev">＋ Nuevo evento</button></div>';
+  var h='<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Tus eventos</h2><div class="row">'+(pcHas()?'<button class="btn ghost" type="button" id="closeapp">✕ Cerrar programa</button>':'')+'<button class="btn" id="newev">＋ Nuevo evento</button></div></div>';
   if(A.settings&&!A.settings.hasKey)h+='<div class="err">Falta cargar la clave de OpenAI. Andá a <b>Ajustes</b> para activarla.</div>';
   if(!A.events.length)h+='<div class="card"><p>Todavía no creaste ningún evento. Tocá “Nuevo evento” para empezar.</p></div>';
   var now=Date.now(),grp={live:[],fut:[],past:[]};
@@ -2610,6 +2610,11 @@ function viewEvents(){
   return h;
 }
 var TABST={s:'openai',f:'datos'};
+/* cierra OMG Cabina.exe (en modo kiosco no hay ventana para cerrar) */
+document.addEventListener('click',function(e){
+  if(!e.target.closest||!e.target.closest('#closeapp'))return;
+  fetch(PC.url+'/salir',{method:'POST'}).then(function(r){if(!r.ok)throw 0;toast('Cerrando…')}).catch(function(){toast('No pude cerrar: este .exe es anterior al botón. Descargá el nuevo o reiniciá la compu.',9000)});
+});
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
 var FORM_TABS=[['datos','📝 Evento'],['foto','📷 Foto'],['ai','✨ IA'],['entrega','📤 Entrega'],['gal','🖼️ Galería'],['res','📊 Resumen']];
 function accOpen(k,title,id){var o=!!(A.acc&&A.acc[k]);return '<div class="acc'+(o?' open':'')+'" data-acc="'+k+'"'+(id?' id="'+id+'"':'')+'><button type="button" class="acch" aria-expanded="'+o+'"><span><b>'+title+'</b><small></small></span><i>›</i></button><div class="accb">'}
