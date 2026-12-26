@@ -2168,7 +2168,12 @@ function printNow(url,n,done){
   if(!pcHas()||!pcSilent()){printBrowser(url,n,done);return}
   pcCheck().then(function(ok){
     if(!ok){prnErr('El programa OMG Cabina.exe no respondió; esa hoja se mandó por Chrome a la impresora predeterminada de Windows');printBrowser(url,n,done);return}
-    pcPrint(url,n).then(function(){done(true)},function(e){prnErr(e.message);toast('🖨 No se imprimió: '+e.message,12000);done()});
+    pcPrint(url,n).then(function(){done(true)},function(e){
+      /* si el programa avisa que la hoja no salio, se manda por Chrome para que la foto salga igual (ante un corte de tiempo no, para no duplicar) */
+      var seguro=/^(No pude abrir|No pude pasar|No pude leer|La impresora no (aceptó|terminó))/.test(e.message);
+      prnErr(e.message+(seguro?' · esa hoja se mandó por Chrome':''));
+      if(seguro){printBrowser(url,n,done);return}
+      toast('🖨 No se imprimió: '+e.message,12000);done()});
   });
 }
 function printBrowser(url,n,done){
