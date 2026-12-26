@@ -243,6 +243,7 @@ function cleanErr(e){var m=(e&&e.message)||String(e);return m.replace(/^(Error:\
 function getDk(){try{return localStorage.getItem('omg_dk')||''}catch(e){return ''}}
 function setDk(k){try{if(k)localStorage.setItem('omg_dk',k);else localStorage.removeItem('omg_dk')}catch(e){}}
 function isDevErr(e){return /no está habilitado/i.test((e&&e.message)||'')}
+var API_MS={generateImage:150000,pbEnhance:150000,generateSample:200000,savePhoto:180000,addVideo:240000,getEventSummary:300000,organizeContent:330000,duplicateEvent:200000,setCabins:200000};
 function api(fn){
   var args=[].slice.call(arguments,1);
   /* las operaciones que gastan credito o guardan fotos llevan la llave del equipo */
@@ -253,7 +254,13 @@ function api(fn){
   else if(fn==='askPrint'||fn==='printDone')args[2]=getDk();
   else if(fn==='printJobs')args[1]=getDk();
   if(BOOT.api){
-    return fetch(BOOT.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args})}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(cleanErr(j.e||'Error'));return j.v}).catch(function(e){throw new Error(cleanErr(e))});
+    /* si el servidor no contesta se corta y se reintenta; si contesta algo que no es de la app (pagina de error de Google, wifi con login) tambien es pasajero */
+    var ac=window.AbortController?new AbortController():null,late=false,tm=setTimeout(function(){late=true;if(ac)ac.abort()},API_MS[fn]||90000);
+    return fetch(BOOT.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),signal:ac?ac.signal:undefined}).then(function(r){return r.text()}).then(function(t){
+      clearTimeout(tm);var j=null;try{j=JSON.parse(t)}catch(x){}
+      if(!j||typeof j!=='object')throw new Error('El servidor está demorado, probá de nuevo (503)');
+      if(!j.ok)throw new Error(cleanErr(j.e||'Error'));return j.v;
+    }).catch(function(e){clearTimeout(tm);throw new Error(late?'El servidor tardó demasiado, probá de nuevo (504)':cleanErr(e))});
   }
   return new Promise(function(res,rej){
     var r=google.script.run.withSuccessHandler(res).withFailureHandler(function(e){rej(new Error(cleanErr(e)))});
@@ -270,9 +277,11 @@ function apiR(tries,fn){
   });
 }
 /* el QR de descarga se arma al instante (el id se define aca) y la subida sigue en segundo plano */
-function beginResult(){B.pid=newPid();B.dlu=(BOOT.base||'')+'?v=dl&ev='+BOOT.ev+'&id='+B.pid;B.saved=null;B.error=''}
+/* las fotos de todas las cabinas viven en el evento principal: el QR tiene que apuntar ahi */
+function mainEv(){return (B.ev&&B.ev.cabinOf)||BOOT.ev}
+function beginResult(){B.pid=newPid();B.dlu=(BOOT.base||'')+'?v=dl&ev='+mainEv()+'&id='+B.pid;B.saved=null;B.error=''}
 /* ---- modo offline: cada foto se guarda primero en el equipo (IndexedDB) y se sube cuando hay internet ---- */
-var QDB=null,Q={busy:{},fail:{},n:0};
+var QDB=null,Q={busy:{},fail:{},last:{},n:0};
 function qdb(){if(QDB)return QDB;QDB=new Promise(function(res,rej){try{var r=indexedDB.open('omgcab',1);r.onupgradeneeded=function(){var d=r.result;if(!d.objectStoreNames.contains('q'))d.createObjectStore('q');if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}});return QDB}
 function qop(s,m,k,v){return qdb().then(function(d){return new Promise(function(res,rej){var rd=(m==='get'||m==='all'),t=d.transaction(s,rd?'readonly':'readwrite'),o=t.objectStore(s),r=m==='put'?o.put(v,k):m==='del'?o.delete(k):m==='all'?o.getAll():o.get(k);t.oncomplete=function(){res(r.result)};t.onerror=t.onabort=function(){rej(t.error)}})})}
 function qBadge(){
@@ -302,7 +311,9 @@ function qFlush(){
       api('addVideo',it.ev,it.vid,it.pl).then(function(r){videoDone(it.vid,r);return qop('q','del',it.id)}).catch(function(e){if(!isTransient(e))Q.fail[it.id]=(Q.fail[it.id]||0)+1}).then(function(){delete Q.busy[it.id];qUpdate()});
       return;
     }
-    if((Q.fail[it.id]||0)>=4)return;
+    /* no se borra: despues de varios errores se sigue probando, mas espaciado */
+    if((Q.fail[it.id]||0)>=4&&Date.now()-(Q.last[it.id]||0)<300000)return;
+    Q.last[it.id]=Date.now();
     Q.busy[it.id]=1;
     api('savePhoto',it.ev,it.pl).then(function(){return qop('q','del',it.id)}).catch(function(e){if(!isTransient(e))Q.fail[it.id]=(Q.fail[it.id]||0)+1}).then(function(){delete Q.busy[it.id];qUpdate()});
   })}).catch(function(){});
@@ -362,7 +373,7 @@ function doSave(pl,stepName,pid0){
         if(n>=2||navigator.onLine===false){delete Q.busy[pid];if(B.pid===pid)B.error='Sin conexión: la foto queda en cola y se sube sola cuando vuelva internet';paint();return}
         setTimeout(function(){go(n+1)},Math.min(3000+n*3000,25000));return}
       if(isDevErr(e)){delete Q.busy[pid];if(B.pid===pid)B.error=e.message+' La foto queda guardada en este equipo.';paint();return}
-      if(n>=1){drop();delete Q.busy[pid];if(B.pid===pid)B.error='No se pudo guardar en Drive: '+e.message;paint();return}
+      if(n>=1){delete Q.busy[pid];if(B.pid===pid)B.error='La foto todavía no se pudo subir. Queda guardada en este equipo y se reintenta sola.';paint();return}
       setTimeout(function(){go(n+1)},3000);
     });
   })(0);
@@ -1505,7 +1516,11 @@ function renderBooth(){
     au.style.width='100%';void au.offsetWidth;au.style.transition='width '+AUTO_SECS+'s linear';au.style.width='0%';
     B.autoT=setTimeout(function(){if(B.step==='options'&&$('#autobar'))goShot()},AUTO_SECS*1000);
   }
-  if(B.step==='result'&&B.saved&&IOS)hookSave($app,BOOT.ev);
+  if(B.step==='options'&&B.mode==='kiosk'){
+    var idl=function(){clearTimeout(B.idle);B.idle=setTimeout(function(){if(B.step==='options')resetBooth()},90000)};idl();
+    ['input','pointerdown'].forEach(function(t){$app.firstElementChild.addEventListener(t,function(){if(B.step==='options')idl()})});
+  }
+  if(B.step==='result'&&B.saved&&IOS)hookSave($app,mainEv());
   var ab=$('#aibar');if(ab&&B.step==='result'){ab.style.transition='none';ab.style.width=Math.min(100,B.aiD/Math.max(1,endSecs(B.ev)*10))+'%';void ab.offsetWidth;ab.style.transition='width '+B.aiD+'ms linear';ab.style.width='0%'}
 }
 
@@ -1559,7 +1574,7 @@ function renderAiCam(){
     '<div class="row" style="justify-content:center"><button class="btn big" id="aigo">📸 Sacar foto</button>'+(albBtnOn()?'<button class="btn ghost" id="aialb">🖼️ Álbum de fotos</button>':'')+(noCancel()?'':'<button class="btn ghost" id="aicancel">Cancelar</button>')+'</div></div>';
   var v=$('#aiv'),tok=++PB.run;
   function fail(){if(tok!==PB.run)return;B.noLive=true;pbStopCam();toast('No pude abrir la cámara en vivo: se usa la cámara del dispositivo');B.step='welcome';renderBooth()}
-  (function(){return navigator.mediaDevices.getUserMedia({video:camVC(),audio:false}).catch(function(){var cp=camPref();if(cp&&cp.id)return navigator.mediaDevices.getUserMedia({video:{facingMode:PB.facing,width:{ideal:1920},height:{ideal:1080}},audio:false});throw 0})})().then(function(st){
+  camTry(function(){return navigator.mediaDevices.getUserMedia({video:camVC(),audio:false}).catch(function(e){var cp=camPref();if(cp&&cp.id)return navigator.mediaDevices.getUserMedia({video:{facingMode:PB.facing,width:{ideal:1920},height:{ideal:1080}},audio:false});throw e})},function(){return tok===PB.run}).then(function(st){
     if(tok!==PB.run||B.step!=='aicam'){st.getTracks().forEach(function(t){t.stop()});return}
     PB.stream=st;v.srcObject=st;
     v.onloadedmetadata=function(){var sg=$('#aistage');if(sg&&v.videoWidth){var r=v.videoWidth/v.videoHeight;sg.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;sg.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*r)+'px'}var hn=$('#aihint');if(hn)hn.textContent='Encuadrate y tocá la pantalla para sacar la foto';aiFrameSet()};
@@ -1638,15 +1653,24 @@ function readOpts(){
   if(n)B.name=n.value.trim();if(m)B.message=m.value.trim();if(e)B.email=e.value.trim();
 }
 var PHRASES=['Afilando los lápices ✏️','Mezclando colores 🎨','Buscando tu mejor ángulo 😎','Agregando un poco de magia ✨','Casi listo…','Puliendo los detalles 🖌️'];
+/* el invitado no tiene por que leer errores tecnicos; entre parentesis queda la pista para el equipo de OMG */
+function guestErr(e){
+  var m=(e&&e.message)||'';
+  if(/crédito|billing|quota/i.test(m))return 'Ahora no podemos hacer el dibujo. Avisale a alguien del equipo 🙋 (saldo de IA)';
+  if(/clave/i.test(m))return 'Ahora no podemos hacer el dibujo. Avisale a alguien del equipo 🙋 (clave de IA)';
+  if(isTransient(e))return 'La conexión está lenta y no pudimos terminar tu dibujo. Tocá para probar de nuevo 🙏';
+  if(/No se pudo generar/i.test(m))return 'No pudimos hacer el dibujo. Probá de nuevo o sacate otra foto 🙏'+((/\(\d+\)/.exec(m)||[''])[0]?' '+/\(\d+\)/.exec(m)[0]:'');
+  return m;
+}
 function startGenerate(){
   B.error='';B.step='working';renderBooth();
   var i=0,ph=$('#phrase');
   if(ph)ph.textContent=PHRASES[0];
   B.tick=setInterval(function(){i++;var p=$('#phrase');if(p)p.textContent=PHRASES[i%PHRASES.length]},3500);
-  (keepFmt()?Promise.resolve({img:B.selfie,faces:null}):facePrep(B.selfieHi||B.selfie,{plain:B.selfie})).then(function(z){return apiR(3,'generateImage',BOOT.ev,B.style,B.name,B.message,z.img,genSize(),z.faces)}).then(function(url){
+  (keepFmt()?Promise.resolve({img:B.selfie,faces:null}):facePrep(B.selfieHi||B.selfie,{plain:B.selfie})).then(function(z){return apiR(2,'generateImage',BOOT.ev,B.style,B.name,B.message,z.img,genSize(),z.faces)}).then(function(url){
     clearInterval(B.tick);B.drawing=url;return loadImg(url);
   }).then(function(img){return keepFmt()?fitRaw(img):socialPage(img)}).then(function(img){playAndSave(img)}).catch(function(e){
-    clearInterval(B.tick);B.step='options';B.error=e.message;renderBooth();
+    clearInterval(B.tick);B.step='options';B.error=guestErr(e);renderBooth();
   });
 }
 function startRaw(){
@@ -1766,7 +1790,7 @@ function renderPB(){
   swapApp(h,B.step);
   bindPB();
   if(B.step==='pbresult'&&B.mode==='kiosk')pbResTimer();
-  if(B.step==='pbresult'&&B.saved&&IOS)hookSave($app,BOOT.ev);
+  if(B.step==='pbresult'&&B.saved&&IOS)hookSave($app,mainEv());
 }
 function bindPB(){
   if(B.step==='pbstyle'){$$('.sty').forEach(function(el){el.onclick=function(){B.style=el.getAttribute('data-style');renderPB()}});var sg=$('#pbstgo');if(sg)sg.onclick=pbBegin}
@@ -1793,6 +1817,43 @@ function bindPB(){
   var ag=$('#pbagain');if(ag)ag.onclick=B.aiStrip?aiStripStart:pbBegin;
   var hm=$('#pbhome');if(hm)hm.onclick=function(){pbStopCam();resetBooth()};
 }
+/* la camara puede tardar en soltarse entre un invitado y otro, o reconectarse: se prueba varias veces antes de darse por vencido */
+function camDenied(e){return !!e&&(e.name==='NotAllowedError'||e.name==='SecurityError')}
+function camTry(ask,alive){
+  return new Promise(function(ok,no){var n=0;(function go(){
+    ask().then(ok,function(e){PB.camErr=e;n++;if(camDenied(e)||n>=4||!alive()){no(e);return}setTimeout(function(){if(alive())go();else no(e)},900*n)});
+  })()});
+}
+/* guardian de la cabina: pantalla siempre prendida y camara viva entre invitados */
+var KW={lock:null,t:-1,still:0,probe:0};
+function keepAwake(){
+  if(B.mode!=='kiosk'||!B.ev||document.hidden||KW.lock||!navigator.wakeLock)return;
+  KW.lock='x';navigator.wakeLock.request('screen').then(function(l){KW.lock=l;l.addEventListener('release',function(){KW.lock=null})}).catch(function(){KW.lock=null});
+}
+function camGuard(){
+  if(B.mode!=='kiosk'||!B.ev||document.hidden)return;
+  keepAwake();
+  if($('#pinbox')||$('.albov'))return;
+  if((B.step==='aicam'||B.step==='pbcam')&&PB.stream){
+    var go=B.step==='aicam'?$('#aigo'):$('#pbgo'),v=B.step==='aicam'?$('#aiv'):$('#pbv');
+    if(!go||go.style.display==='none'||!v){KW.still=0;return}
+    var tr=PB.stream.getVideoTracks()[0],dead=!tr||tr.readyState==='ended';
+    if(v.currentTime===KW.t){KW.still++;if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}}else KW.still=0;
+    KW.t=v.currentTime;
+    if(dead||KW.still>=3){KW.still=0;KW.t=-1;pbStopCam();renderBooth()}
+    return;
+  }
+  /* quedo en modo "camara del dispositivo" por una falla: se sigue buscando la camara y vuelve sola */
+  var stuck=(B.step==='pbnative'&&!PB.shots.length)||(B.step==='welcome'&&B.noLive);
+  if(!stuck||camDenied(PB.camErr)||!navigator.mediaDevices||Date.now()-KW.probe<10000)return;
+  KW.probe=Date.now();
+  navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(s){
+    s.getTracks().forEach(function(t){t.stop()});
+    if((B.step==='pbnative'&&!PB.shots.length)||(B.step==='welcome'&&B.noLive)){B.noLive=false;resetBooth()}
+  }).catch(function(e){PB.camErr=e});
+}
+setInterval(camGuard,3000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){KW.still=0;KW.t=-1;setTimeout(camGuard,600)}});
 function pbOpenCam(){
   var v=$('#pbv'),tok=++PB.run;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){pbFallback();return}
@@ -1801,7 +1862,7 @@ function pbOpenCam(){
     if(!useDev)vc={width:vc.width,height:vc.height,facingMode:PB.facing};
     return navigator.mediaDevices.getUserMedia({video:vc,audio:false});
   }
-  ask(true).catch(function(){var cp=camPref();if(cp&&cp.id)return ask(false);throw 0}).then(function(s){
+  camTry(function(){return ask(true).catch(function(e){var cp=camPref();if(cp&&cp.id)return ask(false);throw e})},function(){return tok===PB.run}).then(function(s){
     if(tok!==PB.run||B.step!=='pbcam'){s.getTracks().forEach(function(t){t.stop()});return}
     PB.stream=s;v.srcObject=s;var p=v.play();if(p&&p.catch)p.catch(function(){});
   }).catch(function(){if(tok===PB.run)pbFallback()});
@@ -1975,7 +2036,7 @@ function pcCheck(ms){
 function pcPrint(url,n,cab,prn){
   var a=prnAdj(cab),p=prn!==undefined?prn:cab?(rpAll()[cab]||{}).p||'':mainPrn();
   return fetch(url).then(function(r){return r.blob()}).then(function(b){
-    return fetch(PC.url+'/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(cab)+(p?'&p='+encodeURIComponent(p):''),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b});
+    return fetch(PC.url+'/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(cab)+(p?'&p='+encodeURIComponent(p):''),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b,signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(90000):undefined});
   }).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'No se pudo imprimir')});
 }
 /* ---- la compu del photobooth imprime lo que mandan las cabinas remotas (iPad) en la impresora elegida ---- */
@@ -2114,7 +2175,8 @@ function playAndSave(img){
   if(autoEarly()){var fin=B.final;B.autoFor=fin;setTimeout(function(){if(B.ev)printFinal(fin,B.ev.pb.copies||1)},Math.max(0,(DRAW_SECS.lines+DRAW_SECS.color-6)*1000))}
   var L=layoutFor(img,720),F=L.F,cv=$('#cv');
   cv.width=L.W;cv.height=L.H;
-  runDrawing(cv,img,F,function(c,o){drawSignature(c,L.sig,o)},L.pic).then(function(r){
+  Promise.race([Promise.resolve().then(function(){return runDrawing(cv,img,F,function(c,o){drawSignature(c,L.sig,o)},L.pic)}).catch(function(){return {blob:null,ext:''}}),
+    new Promise(function(r){setTimeout(function(){r({blob:null,ext:''})},75000)})]).then(function(r){
     var v={blob:r.blob,ext:r.ext};
     /* si la pantalla final dura 0 s o ya hay otro invitado, el video igual se sube a la foto que corresponde */
     if(B.pid===pid){B.video=v.blob?v:null;B.step='result';renderBooth()}
