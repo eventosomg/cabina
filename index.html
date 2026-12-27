@@ -149,6 +149,11 @@ details.more{margin-top:8px}details.more>summary{display:none}
 @keyframes pbcur{50%{background:rgba(255,64,160,.4)}}
 .pbth .pbmini img.mt{position:absolute;left:0;top:0;width:100%;height:100%;border:0;border-radius:0;pointer-events:none}
 .pbth{display:flex;gap:8px;justify-content:center;min-height:68px}.pbth img{height:64px;border-radius:8px;border:2px solid rgba(255,255,255,.4)}
+.pbrow{position:relative;width:100%}
+.pbrow>.pbth{position:absolute;right:2vw;top:50%;transform:translateY(-50%) rotate(6deg);flex-direction:column;align-items:center;z-index:3;pointer-events:none;min-height:0}
+.pbrow>.pbth .pbmini{height:min(58vh,520px,34vw);box-shadow:0 14px 34px rgba(0,0,0,.6)}
+@media(orientation:portrait){.pbrow>.pbth{right:1.5vw}.pbrow>.pbth .pbmini{height:min(34vh,30vw)}}
+#pbalb{position:fixed;right:14px;bottom:12px;z-index:4}
 .pbshowimg{width:min(92vw,720px);max-height:66vh;object-fit:contain;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.5);opacity:0;filter:blur(14px);transform:scale(calc(.97*var(--mx,1)),.97)}
 .pbprog{width:min(92vw,720px);height:8px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden}.pbprog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff3d9a,#7b5cff)}
 .pbbox{position:absolute;border:2px solid #ff3d9a;background:rgba(255,61,154,.22);cursor:move;box-sizing:border-box;touch-action:none}
@@ -1759,7 +1764,7 @@ function renderPB(){
       '<div class="pbrow"><div class="pbcol"><div class="pbhint" id="pbhint"><span class="hand">👆</span><span>¡Mirá a la cámara!</span></div><div class="pbstage" id="pbstage" style="'+pbStageCss(Math.min(n,2))+'"><video id="pbv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video>'+(B.tiraImg?'<img class="frameov" id="pbfo" alt="" style="object-fit:fill" src="'+pbSlotFrame(Math.min(n,2))+'">':'')+'<div class="pbov" id="pbov"></div><div class="pbflash" id="pbflash"></div></div><div class="pbhead" id="pbtit" style="visibility:hidden">'+pbTitle(Math.min(n,2))+'</div></div>'+
       '<div class="pbth" id="pbth">'+pbThumbs()+'</div></div>'+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
-      '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">📸 ¡Empezar!</button>'+(albBtnOn()?'<button class="btn ghost" id="pbalb">🖼️ Álbum de fotos</button>':'')+(noCancel()?'':'<button class="btn ghost" id="pbcancel">Cancelar</button>')+'</div></div>';
+      '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">Tocá el botón ROJO para empezar ⬇️</button>'+(albBtnOn()?'<button class="btn ghost" id="pbalb">🖼️ Álbum de fotos</button>':'')+(noCancel()?'':'<button class="btn ghost" id="pbcancel">Cancelar</button>')+'</div></div>';
   }else if(B.step==='pbstyle'){
     h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(B.ev.logo)+'</div>'+(noCancel()?'':'<button class="btn ghost sm" id="pbcancel">↩︎ Volver</button>')+'</div>'+
       '<div class="center" style="min-height:0;padding:0"><h2 style="margin-top:14px">Elegí tu estilo</h2></div>'+
