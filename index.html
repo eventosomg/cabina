@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<script>if(/[?&]v=gal(&|$)/.test(location.search))location.replace('/cabina/galeria.html'+location.search+location.hash)</script>
 <base target="_top">
-<link href="https://fonts.googleapis.com/css2?family=Caveat&family=Dancing+Script&family=Great+Vibes&family=Allura&family=Sacramento&family=Homemade+Apple&family=Mrs+Saint+Delafield&family=Reenie+Beanie&family=Pacifico&family=Satisfy&family=Kristi&family=Yellowtail&family=Marck+Script&family=Shadows+Into+Light&family=Over+the+Rainbow&family=Nothing+You+Could+Do&family=La+Belle+Aurore&family=Zeyada&family=Rock+Salt&family=Cookie&family=Parisienne&family=Herr+Von+Muellerhoff&family=Meddon&family=Playball&family=Kaushan+Script&family=Courgette&family=Allison&family=Mea+Culpa&family=Whisper&family=Birthstone&family=Square+Peg&family=Ephesis&display=swap" rel="stylesheet">
+<script>if(!/[?&]v=(dl|gal)(&|$)/.test(location.search))document.write('<link href="https://fonts.googleapis.com/css2?family=Caveat&family=Dancing+Script&family=Great+Vibes&family=Allura&family=Sacramento&family=Homemade+Apple&family=Mrs+Saint+Delafield&family=Reenie+Beanie&family=Pacifico&family=Satisfy&family=Kristi&family=Yellowtail&family=Marck+Script&family=Shadows+Into+Light&family=Over+the+Rainbow&family=Nothing+You+Could+Do&family=La+Belle+Aurore&family=Zeyada&family=Rock+Salt&family=Cookie&family=Parisienne&family=Herr+Von+Muellerhoff&family=Meddon&family=Playball&family=Kaushan+Script&family=Courgette&family=Allison&family=Mea+Culpa&family=Whisper&family=Birthstone&family=Square+Peg&family=Ephesis&display=swap" rel="stylesheet">')</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>OMG Photobooth IA</title>
@@ -104,6 +105,10 @@ input.pinfield{width:100%;text-align:center;font-size:30px;letter-spacing:10px;c
 .acch i{font-style:normal;font-size:22px;opacity:.6;transition:transform .15s}
 .acc.open>.acch i{transform:rotate(90deg)}
 .accb{display:none;padding:0 16px 16px}.acc.open>.accb{display:block}
+.chkov{position:fixed;inset:0;z-index:60;background:#000d;overflow:auto;padding:16px;display:flex}.chkov>.card{margin:auto;width:100%;max-width:460px;background:#23163f}
+.chkrow{display:flex;gap:10px;padding:8px 0;border-top:1px solid #ffffff1a}.chkrow small{display:block;opacity:.75;margin-top:2px;font-size:13px}
+.advd{margin:12px 0}.advd summary{cursor:pointer;font-weight:700;padding:12px 0}
+#undo{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:75;max-width:460px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-radius:16px;background:#000e;border:1px solid #ffffff2e}
 .livebtn{width:100%;margin-bottom:8px}
 .ltiles{display:flex;gap:8px;margin-bottom:10px}.ltiles .ltile{flex:1;margin:0;padding:12px 4px;text-align:center}.ltile b{display:block;font-size:30px}.ltile span{font-size:12px}
 .lprn{margin-bottom:10px}
@@ -2690,7 +2695,7 @@ function viewEvents(){
       '<button class="btn sm ghost" data-act="edit" data-id="'+e.id+'">✏️ Editar</button>'+
       '<button class="btn sm ghost" type="button" data-more="'+e.id+'" aria-label="Más opciones" aria-expanded="false" style="flex:0 0 52px;font-size:22px">⋯</button></div>'+
       '<div class="moremenu" id="more_'+e.id+'">'+
-      (e._live?'':'<button class="btn sm ghost" data-act="live" data-id="'+e.id+'">📊 Panel</button>')+
+      '<button class="btn sm ghost" data-act="check" data-id="'+e.id+'">✅ Chequeo previo</button>'+(e._live?'':'<button class="btn sm ghost" data-act="live" data-id="'+e.id+'">📊 Panel</button>')+
       '<button class="btn sm ghost" data-act="gal" data-id="'+e.id+'">🖼️ Galería</button>'+
       '<button class="btn sm ghost" data-act="dup" data-id="'+e.id+'">⧉ Duplicar</button>'+
       '<button class="btn sm danger" data-act="del" data-id="'+e.id+'">🗑 Eliminar</button></div></div>';
@@ -2719,6 +2724,7 @@ function accSum(){
   var set=function(k,t){var x=$('.acc[data-acc="'+k+'"] small');if(x)x.textContent=t};
   var strip=$('#f_layout')&&layoutVal()==='strip';
   set('marco',(strip?(A.tiraData||(A.tiraData!==null&&e.hasTira)):(A.frameData||A.frameHData||e.hasFrame||e.hasFrameH))?'Diseño cargado':'Sin diseño todavía');
+  set('adv','Link, bienvenida, cabinas y calendario');
   set('tiempos',v('f_pbgap')+' s entre fotos · '+v('f_pbshow')+' s al final');
   set('cam',(A.camSel&&A.camSel.id)?(A.camSel.label||'Cámara elegida'):'Automática (frontal)');
   var st=$$('.f_sty').filter(function(x){return x.checked&&x.value!=='personalizado'}).map(function(x){return x.parentNode.textContent.trim()});
@@ -3003,13 +3009,14 @@ function viewForm(){
   var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>')+'</div>'+cabBarHtml(e)+subTabs('f',FORM_TABS.filter(function(t){return !isNew||t[0]!=='res'}))+'<div class="card" id="formcard">'+paneOpen('f','datos')+
     (e.cabinOf?'<p class="muted">Los datos del evento (nombre, fecha, lugar, bienvenida) y la galería se cambian desde la <b>Cabina 1</b>.</p><label class="f">Nombre de esta cabina</label><input type="text" id="f_cabname" maxlength="30" value="'+esc(e.cabinName||'')+'">':'')+'<div id="f_evdata"'+(e.cabinOf?' style="display:none"':'')+'>'+
     '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
-    (BOOT.api?'<label class="f">Link del evento</label><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="muted" style="white-space:nowrap">'+esc(BOOT.base.replace(/^https?:\/\//,''))+'</span><input type="text" id="f_slug" maxlength="40" value="'+esc(e.slug||'')+'" placeholder="se arma solo con el nombre"></div><p class="muted">Cabina: <b>/link/cabina</b> · Galería: <b>/link/galeria</b></p>':'')+
     '<div class="grid g2"><div><label class="f">Fecha y hora de inicio</label>'+dtField('f_date',e.date)+'</div>'+
     '<div><label class="f">Fin (opcional)</label>'+dtField('f_end',e.end)+'</div></div>'+
     '<label class="f">Lugar</label><input type="text" id="f_place" maxlength="120" value="'+esc(e.place||'')+'" placeholder="Salón, dirección…">'+
+    accOpen('adv','Avanzado')+
+    (BOOT.api?'<label class="f">Link del evento</label><p class="muted" style="margin-bottom:6px">Si lo cambiás, los QR y links anteriores siguen funcionando.</p><div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="muted" style="white-space:nowrap">'+esc(BOOT.base.replace(/^https?:\/\//,''))+'</span><input type="text" id="f_slug" maxlength="40" value="'+esc(e.slug||'')+'" placeholder="se arma solo con el nombre"></div><p class="muted">Cabina: <b>/link/cabina</b> · Galería: <b>/link/galeria</b></p>':'')+
     '<label class="f">Mensaje de bienvenida</label><input type="text" id="f_welcome" maxlength="140" value="'+esc(e.welcome||'')+'" placeholder="Ej: ¡Sacate una selfie y mirá cómo te dibujamos!">'+
     (e.cabinOf?'':cabPaneHtml(e))+
-    '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label></div>'+
+    '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label>'+ACC_END+'</div>'+
     '</div>'+paneOpen('f','foto')+
     '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos · 620×1844</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única · 1240×1844</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ 2 en 10×15 · 1240×922</option></select><div class="card" id="f_sizes" style="margin:10px 0 14px;padding:12px 14px"></div>'+
     '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_redo"'+(e.redoOn!==false?' checked':'')+'> Permitir repetir las fotos</label><p class="muted">Si lo desactivás, el invitado no ve “Repetir las fotos” ni “Cambiar foto”. En las tiras con impresión automática y OMG Cabina.exe, además se imprime antes de mostrar las fotos.</p>'+
@@ -3128,7 +3135,7 @@ function galLoad(id){
   if(!g||g.id!==id)g=A.gallery={id:id,list:null};
   galPaint();
   if(g.busy||g.sel)return;
-  api('listPhotos',A.token,id).then(function(l){if(A.gallery!==g||g.busy||g.sel)return;g.list=l;galPaint()}).catch(function(e){var box=$('#f_gphotos');if(box&&A.gallery===g)box.innerHTML='<div class="err">'+esc(e.message)+'</div>'});
+  api('listPhotos',A.token,id).then(function(l){if(A.gallery!==g||g.busy||g.sel)return;g.list=delHide(id,l);galPaint()}).catch(function(e){var box=$('#f_gphotos');if(box&&A.gallery===g)box.innerHTML='<div class="err">'+esc(e.message)+'</div>'});
 }
 function galPaint(){var box=$('#f_gphotos');if(!box||!A.gallery||box.closest('.pane').className.indexOf(' on')<0)return;box.innerHTML=galHtml();galBind()}
 function formLazy(){
@@ -3179,18 +3186,33 @@ function galPrint(l){
     })},Promise.resolve()).then(function(){toast('🖨 Enviado a imprimir')});
   }).catch(function(e){toast('No pude imprimir: '+e.message)});
 }
-function galDelete(ids){
-  var g=A.gallery;if(!ids.length||g.busy)return;
-  if(!confirm((ids.length===1?'¿Eliminar esta foto y su video?':'¿Eliminar '+ids.length+' fotos con sus videos?')+' Van a la papelera de Drive (30 días).'))return;
-  g.busy=true;galPaint();var total=0,left=ids.slice();
+/* eliminar con "Deshacer": la foto se saca de la pantalla y recien a los 7 s se borra de verdad */
+var DELP=null;
+function delRun(){
+  var d=DELP;if(!d)return;DELP=null;clearTimeout(d.t);if(d.el)d.el.remove();
+  var left=d.ids.slice(),total=0;d.g.busy=true;
   (function next(){
-    api('deletePhotos',A.token,g.id,left.splice(0,20)).then(function(done){
-      total+=done.length;g.list=g.list.filter(function(p){return done.indexOf(p.id)<0});done.forEach(function(id){if(g.sel)delete g.sel[id]});
-      if(left.length){galPaint();next();return}
-      g.busy=false;g.sel=null;galPaint();toast(total===ids.length?'Eliminado ✓':'Se eliminaron '+total+' de '+ids.length);
-    }).catch(function(e){g.busy=false;galPaint();toast(e.message)});
+    api('deletePhotos',d.tok,d.g.id,left.splice(0,20)).then(function(done){
+      total+=done.length;if(left.length){next();return}
+      d.g.busy=false;if(total!==d.ids.length){toast('Se eliminaron '+total+' de '+d.ids.length);delBack(d)}
+    }).catch(function(e){d.g.busy=false;toast('No se pudo eliminar: '+e.message);delBack(d)});
   })();
 }
+function delBack(d){d.g.list=d.old;if(A.gallery===d.g)galPaint();if(A.live&&A.live.id===d.g.id){A.live.list=d.old;livePaint()}if(A.tab==='live')liveLoad(true);else if(A.gallery===d.g&&$('#f_gphotos'))galLoad(d.g.id)}
+function galDelete(ids){
+  var g=A.gallery;if(!ids.length||g.busy)return;
+  if(ids.length>1&&!confirm('¿Eliminar '+ids.length+' fotos con sus videos? Van a la papelera de Drive (30 días).'))return;
+  delRun();if(g.busy)return;
+  var d=DELP={g:g,ids:ids.slice(),old:g.list,tok:A.token};
+  g.list=g.list.filter(function(p){return ids.indexOf(p.id)<0});g.sel=null;galPaint();
+  if(A.live&&A.live.id===g.id){A.live.list=g.list;livePaint()}
+  var el=d.el=document.createElement('div');el.id='undo';el.setAttribute('role','status');el.innerHTML='<span>'+(ids.length===1?'Foto eliminada':ids.length+' fotos eliminadas')+'</span><button type="button" class="btn sm">Deshacer</button>';
+  el.querySelector('button').onclick=function(){if(DELP!==d)return;clearTimeout(d.t);DELP=null;el.remove();delBack(d);toast('Listo, no se eliminó nada')};
+  document.body.appendChild(el);d.t=setTimeout(delRun,7000);
+}
+window.addEventListener('pagehide',delRun);
+/* mientras se puede deshacer, una lista nueva del servidor no tiene que volver a mostrar la foto */
+function delHide(id,l){var d=DELP;return d&&d.g.id===id?l.filter(function(p){return d.ids.indexOf(p.id)<0}):l}
 function galBind(){
   var g=A.gallery;
   function count(){var n=g.sel?Object.keys(g.sel).length:0,d=$('#gdel'),q=$('#gpr');if(d){d.textContent='🗑️ Eliminar ('+n+')';d.disabled=!n||!!g.busy}if(q){q.textContent='🖨 Imprimir ('+n+')';q.disabled=!n}}
@@ -3213,12 +3235,13 @@ function viewSettings(){
   return '<h2>Ajustes</h2>'+subTabs('s',SET_TABS)+paneOpen('s','openai')+'<div class="card">'+
     '<h3>Clave de OpenAI</h3>'+(s.hasKey?'<div class="ok">✅ Ya hay una clave guardada. Podés reemplazarla pegando otra.</div>':'<div class="err">Todavía no cargaste la clave.</div>')+
     '<input type="password" id="s_key" placeholder="sk-…  (pegá acá tu API key)" autocomplete="off">'+
+    '<details class="advd"><summary>Avanzado: modelo, calidad y costos</summary>'+
     '<div class="grid g2"><div><label class="f">Modelo de imagen</label><input type="text" id="s_model" value="'+esc(s.model)+'"></div>'+
     '<div><label class="f">Calidad</label><select id="s_q"><option value="low"'+(s.quality==='low'?' selected':'')+'>Baja (rápida y barata)</option><option value="medium"'+(s.quality==='medium'?' selected':'')+'>Media (recomendada)</option><option value="high"'+(s.quality==='high'?' selected':'')+'>Alta (lenta)</option></select></div></div>'+
     '<label class="f">Costo por imagen en USD (opcional)</label><input type="text" id="s_cost" inputmode="decimal" value="'+esc(s.costImg||'')+'" placeholder="Ej: 0.04 (lo cargás vos, mirá el precio en tu cuenta de OpenAI)">'+
     '<label class="f">Admin key de OpenAI (opcional, para ver el gasto real)</label>'+(s.hasAdmin?'<div class="ok">✅ Ya hay una Admin key guardada. Podés reemplazarla pegando otra.</div>':'')+'<input type="password" id="s_admin" placeholder="sk-admin-…  (pegá acá tu Admin key)" autocomplete="off">'+
     '<div class="row" style="margin:8px 0"><button class="btn sm ghost" id="s_costbtn">💵 Ver gasto real de OpenAI</button></div><div id="s_costout" class="muted"></div>'+
-    '<p class="muted">Imágenes generadas con IA en total: <b>'+(s.genAll||0)+'</b>'+(s.costImg&&Number(s.costImg)?' · costo estimado: <b>US$ '+(s.genAll*Number(s.costImg)).toFixed(2)+'</b>':'')+'. El contador empieza desde esta versión.</p>'+
+    '<p class="muted">Imágenes generadas con IA en total: <b>'+(s.genAll||0)+'</b>'+(s.costImg&&Number(s.costImg)?' · costo estimado: <b>US$ '+(s.genAll*Number(s.costImg)).toFixed(2)+'</b>':'')+'. El contador empieza desde esta versión.</p></details>'+
     '<div class="row" style="margin-top:12px"><button class="btn" id="s_save">Guardar</button><button class="btn ghost" id="s_test">Probar la clave</button></div></div></div>'+
     paneOpen('s','marca')+'<div class="card"><h3>Logo (opcional)</h3><p class="muted">Aparece en la cabina y en la página de descarga. Si no subís uno se usa “OMG Photobooth”.</p>'+
     '<input type="file" id="s_logo" accept="image/*"> '+(s.hasLogo?'<span class="muted">Ya hay un logo cargado</span>':'')+'</div>'+
@@ -3237,31 +3260,55 @@ function liveHtml(){
   if(l&&!l.length)h+='<div class="card"><p class="muted">Todavía no hay fotos.</p></div>';
   if(l&&l.length)h+='<div class="card"><div class="llast"><img id="llastimg" src="'+thumbUrl(l[0].imageId,800)+'" alt="Última foto"><button class="btn" type="button" id="lrep">🖨 Reimprimir última</button></div>'+
     (l.length>1?'<div class="lthumbs">'+l.slice(1,5).map(function(p,i){return '<img data-li="'+(i+1)+'" src="'+thumbUrl(p.imageId,400)+'" alt="">'}).join('')+'</div>':'')+'</div>';
-  return h+'<div class="lacts"><a class="btn sm" href="'+linkFor('kiosk',A.editing.id)+'" data-kiosk="'+A.editing.id+'" target="_top">📱 Cabina</a><button class="btn sm ghost" type="button" id="lqr">📱 QR</button><button class="btn sm ghost" type="button" id="lgal">🖼️ Galería</button></div>';
+  return h+'<div class="lacts"><a class="btn sm" href="'+linkFor('kiosk',A.editing.id)+'" data-kiosk="'+A.editing.id+'" target="_top">📱 Cabina</a><button class="btn sm ghost" type="button" id="lqr">📱 QR</button><button class="btn sm ghost" type="button" id="lgal">🖼️ Galería</button><button class="btn sm ghost" type="button" id="lchk">✅ Chequeo</button></div>';
 }
 function livePaint(){var b=$('#live');if(!b||A.tab!=='live')return;var h=liveHtml();if(h===A.live.html&&b.getAttribute('data-ok'))return;A.live.html=h;b.setAttribute('data-ok','1');b.innerHTML=h;liveBind()}
 function liveOpen(i){
   var L=A.live;A.gallery={id:L.id,list:L.list};
-  openLightbox(L.id,L.list,i,false,false,function(x){galDelete([x.id]);L.list=L.list.filter(function(p){return p.id!==x.id});setTimeout(function(){liveLoad(true)},2500)},function(x){galPrint([x])});
+  openLightbox(L.id,L.list,i,false,false,function(x){galDelete([x.id])},function(x){galPrint([x])});
 }
 function liveBind(){
   var L=A.live,a=$('#llastimg');if(a)a.onclick=function(){liveOpen(0)};
   $$('#live [data-li]').forEach(function(im){im.onclick=function(){liveOpen(+im.getAttribute('data-li'))}});
   var r=$('#lrep');if(r)r.onclick=function(){if(!confirm('¿Reimprimir la última foto?'))return;A.gallery={id:L.id,list:L.list};A.galCop=1;galPrint([L.list[0]])};
   var q=$('#lqr');if(q)q.onclick=function(){adminAct('qr',L.id)};
+  var ck=$('#lchk');if(ck)ck.onclick=function(){checkOpen(A.editing)};
   var g=$('#lgal');if(g)g.onclick=function(){adminAct('gal',A.editing.id)};
 }
 function liveLoad(full){
   var L=A.live;if(!L||A.tab!=='live')return;
   var mine=function(){return A.live===L&&A.tab==='live'};
-  api('listPhotos',A.token,L.id).then(function(l){if(!mine())return;L.list=l;L.err='';livePaint()}).catch(function(e){if(!mine())return;L.err=e.message;livePaint()});
+  api('listPhotos',A.token,L.id).then(function(l){if(!mine()||(A.gallery&&A.gallery.id===L.id&&A.gallery.busy))return;L.list=delHide(L.id,l);L.err='';livePaint()}).catch(function(e){if(!mine())return;L.err=e.message;livePaint()});
   if(full||Date.now()-(L.sumAt||0)>55000){L.sumAt=Date.now();api('getEventSummary',A.token,L.id,false).then(function(r){if(!mine())return;L.sum=r;livePaint()}).catch(function(){})}
   if(pcHas())pcCheck(8000).then(function(ok){if(!mine())return;L.prn=ok?(mainPrn()||PC.def||true):false;livePaint()});
   qop('q','all').then(function(a){if(!mine())return;Q.n=a.length;livePaint()}).catch(function(){});
 }
 setInterval(function(){if(A.tab==='live'&&$('#live')&&!document.hidden&&!document.querySelector('.lbx'))liveLoad()},20000);
+/* chequeo previo: prueba en este equipo lo que hace falta para el evento */
+function checkOpen(ev){
+  var d=document.createElement('div'),cam=null,rows=[],dead=false;d.className='chkov';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Chequeo previo');
+  d.innerHTML='<div class="card"><h3 style="margin-top:0">✅ Chequeo previo</h3><p class="muted">'+esc(ev.name||'')+' · en este equipo. Hacelo en la compu o iPad que va a la fiesta.</p><div id="chkl"></div><video id="chkv" playsinline muted autoplay style="display:none;width:100%;max-height:26vh;object-fit:contain;border-radius:12px;margin-top:8px"></video><div class="row" style="margin-top:12px"><button class="btn sm" type="button" id="chkr">Repetir</button><button class="btn sm ghost" type="button" id="chkx">Cerrar</button></div></div>';
+  function stop(){if(cam){cam.getTracks().forEach(function(t){t.stop()});cam=null}}
+  function end(){dead=true;stop();d.remove()}
+  function paint(){var b=d.querySelector('#chkl');if(b)b.innerHTML=rows.map(function(r){return '<div class="chkrow"><span>'+({ok:'✅',warn:'⚠️',bad:'❌',na:'➖'}[r.s]||'⏳')+'</span><div><b>'+r.t+'</b><small>'+esc(r.m||'Probando…')+'</small></div></div>'}).join('')}
+  function row(t,p){var r={t:t};rows.push(r);p.then(function(x){r.s=x[0];r.m=x[1]},function(e){r.s='bad';r.m=(e&&e.message)||'Falló'}).then(function(){if(!dead)paint()})}
+  function run(){
+    rows=[];stop();var t0=Date.now(),P=Promise,strip=(ev.pbLayout||'strip')==='strip',main=ev.cabinOf?evById(ev.cabinOf)||ev:ev;
+    row('Internet y servidor',navigator.onLine===false?P.resolve(['bad','Este equipo no tiene internet. Las fotos se guardan acá y se suben cuando vuelve.']):api('getEvent',ev.id).then(function(){var s=(Date.now()-t0)/1000;return [s>12?'warn':'ok','Respondió en '+s.toFixed(1).replace('.',',')+' s'+(s>12?' (está lento)':'')]}));
+    row('Cámara',!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?P.resolve(['bad','Este navegador no puede usar la cámara']):navigator.mediaDevices.getUserMedia({video:camDev()&&camDev().id?{deviceId:{ideal:camDev().id}}:{facingMode:'user'}}).then(function(s){
+      if(dead){s.getTracks().forEach(function(t){t.stop()});return ['na','']}cam=s;var v=d.querySelector('#chkv');v.srcObject=s;v.style.display='block';return ['ok',(s.getVideoTracks()[0]||{}).label||'Funciona']}).catch(function(e){return ['bad',e&&e.name==='NotAllowedError'?'Falta dar permiso a la cámara':'No se pudo abrir la cámara']}));
+    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
+    row('Diseño del marco',P.resolve((strip?ev.hasTira:(ev.hasFrame||ev.hasFrameH))?['ok',strip?'Tira cargada':'Marco cargado']:['warn','Sin diseño cargado'+(strip?' para la tira':'')]));
+    row('Inteligencia artificial',!ev.aiOn?P.resolve(['na','Apagada en este evento']):api('probarOpenAI',A.token).then(function(){return ['ok','La clave responde. El saldo no se ve desde acá: miralo en tu cuenta de OpenAI.']}));
+    row('Galería y QR',(main.gal&&main.gal.on===false)?P.resolve(['warn','La galería está apagada']):fetch(BOOT.base+'galeria.html?x='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('La página de la galería no abre');return api('publicPhotos',main.id,1)}).then(function(r){return ['ok','Abre bien · '+(r.total||0)+' fotos']}));
+    row('Fotos sin subir',qop('q','all').then(function(a){return a.length?['warn',a.length+' en este equipo, esperando internet']:['ok','Ninguna pendiente']}));
+    row('Equipo habilitado',P.resolve(getDk()?['ok','Puede sacar y guardar fotos']:['warn','Abrí la cabina una vez y poné el PIN para habilitarlo']));
+    paint();
+  }
+  d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
+}
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='0f37bff42212';
+var BUILD='bf503fe1fe89';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
@@ -3283,7 +3330,7 @@ function bindAdmin(){
   var nb=$('#newev');if(nb)nb.onclick=function(){A.editing=null;A.frameData=undefined;A.frameHData=undefined;A.tab='form';renderAdmin()};
   $$('[data-more]').forEach(function(b){b.onclick=function(){var m=$('#more_'+b.getAttribute('data-more')),o=!m.classList.contains('on');$$('.moremenu').forEach(function(x){x.classList.remove('on')});$$('[data-more]').forEach(function(x){x.setAttribute('aria-expanded','false')});m.classList.toggle('on',o);b.setAttribute('aria-expanded',o)}});
   $$('[data-act]').forEach(function(b){b.onclick=function(){adminAct(b.getAttribute('data-act'),b.getAttribute('data-id'),b)}});
-  var so=$('#sorg');if(so)so.onclick=function(){so.disabled=true;so.textContent='Ordenando…';api('organizeContent',A.token,A.editing.cabinOf||A.editing.id).then(function(r){toast('Listo: '+r.moved+' archivos en “'+r.name+'”'+(r.left?' (quedan más, tocá de nuevo)':''));so.disabled=false;so.textContent='📁 Ordenar fotos en “contenido”'}).catch(function(e){so.disabled=false;so.textContent='📁 Ordenar fotos en “contenido”';toast(e.message)})};
+  var so=$('#sorg');if(so)so.onclick=function(){so.disabled=true;so.textContent='Ordenando…';api('organizeContent',A.token,A.editing.cabinOf||A.editing.id).then(function(r){toast('Listo: '+r.moved+' archivos en “'+r.name+'”'+(r.left?' (quedan más, tocá de nuevo)':''));so.disabled=false;so.textContent='📁 Ordenar fotos'}).catch(function(e){so.disabled=false;so.textContent='📁 Ordenar fotos';toast(e.message)})};
   if(A.tab==='form'){bindForm();var gq=$('#f_galqr');if(gq)gq.onclick=function(){adminAct('qr',A.editing.cabinOf||A.editing.id)};formLazy()}
   if(A.tab==='settings'||A.tab==='ai')bindSettings();
 }
@@ -3318,6 +3365,7 @@ function adminAct(act,id,btn){
     d.querySelector('#cl').onclick=function(){d.remove()};
     d.querySelector('#cp').onclick=function(){try{navigator.clipboard.writeText(url);toast('Link copiado')}catch(e){toast('Copialo a mano')}};
   }else if(act==='gal'){A.keepTab='gal';adminAct('edit',id)}
+  else if(act==='check')checkOpen(ev);
   else if(act==='live'){A.editing=ev;A.live={id:ev.cabinOf||ev.id,list:null,sum:null};A.tab='live';renderAdmin();window.scrollTo(0,0);liveLoad(true)}
 }
 function bindForm(){
