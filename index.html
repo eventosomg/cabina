@@ -2232,19 +2232,18 @@ function pcFind(){
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},15000);
   return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(!j.ok)return false;PC.flag=true;try{localStorage.setItem('omg_pc','1')}catch(e){}return true}).catch(function(){clearTimeout(tm);return false});
 }
-/* con el programa 6 la impresion directa se vuelve a prender sola una vez (se habia apagado por la falla de la segunda hoja) */
-function pcV6(){try{if(localStorage.getItem('omg_sil6')!=='1'){localStorage.setItem('omg_sil6','1');localStorage.setItem('omg_prnsil','1')}}catch(e){}}
 /* telon: el programa congela la pantalla mientras Chrome imprime, para que no se vea su ventana */
 function telon(ver){
   if(!pcHas()||!pcSilent()||!(PC.ver>=6))return Promise.resolve();
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},2000);
   return fetch(PC.url+'/telon?ver='+(ver?1:0),{method:'POST',signal:ac.signal}).then(function(){clearTimeout(tm)},function(){clearTimeout(tm)});
 }
-function pcSilent(){try{return localStorage.getItem('omg_prnsil')!=='0'}catch(e){return true}}
+/* la impresion directa queda siempre activada en la compu que tiene el programa */
+function pcSilent(){return true}
 function pcCheck(ms){
   if(!pcHas())return Promise.resolve(false);
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},ms||4000);
-  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.ver=j.version||1;PC.last=j.ultima||'';if(PC.ver>=6)pcV6();PC.list=j.impresoras||[];PC.def=j.impresora||'';PC.name=mainPrn()||PC.def;return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
+  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.ver=j.version||1;PC.last=j.ultima||'';PC.list=j.impresoras||[];PC.def=j.impresora||'';PC.name=mainPrn()||PC.def;return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
 }
 function pcPrint(url,n,cab,prn){
   var a=prnAdj(cab),p=prn!==undefined?prn:cab?(rpAll()[cab]||{}).p||'':mainPrn();
@@ -2305,11 +2304,10 @@ function pcHtml(e){
   var rem=!!e.prnRemote,h='<h3 style="margin-top:14px">🖨️ Impresora</h3>';
   if(!pcHas())return h+(pcCanFind()?'<p><button class="btn sm" type="button" id="f_pcfind">🔎 Buscar el programa en esta compu</button></p><p class="muted" id="f_pcfm"></p>':'')+(rem?'<p class="muted">La impresora para estas fotos se elige en la compu del photobooth: abrí allá la app con <b>OMG Cabina.exe</b>, entrá a Editar este evento, elegí esta cabina y esta sección.</p>':'<p class="muted">Sale en la impresora que elijas en la ventana de impresión. Para imprimir sin ningún cartel, abrí la app con <b>OMG Cabina.exe</b> en Windows.</p>');
   if(rem&&!e.id)return h+'<p class="muted">Guardá el evento y después elegí la impresora.</p>';
-  return h+(rem?'':'<label class="chk"><input type="checkbox" id="f_prnsil"'+(pcSilent()?' checked':'')+'> Imprimir directo, sin mostrar ninguna ventana</label>')+
+  return h+(rem?'':'<p style="margin:0 0 4px"><b>✅ Impresión directa activada</b></p><p class="muted">La foto va derecho a la impresora, sin mostrar la ventana de Chrome y sin que nadie tenga que tocar nada. Funciona abriendo la cabina con OMG Cabina.exe. Si el programa no está abierto, la hoja sale igual por Chrome y se ve su ventana.</p>')+
     '<label class="f">'+(rem?'Impresora de esta compu para las fotos de esta cabina':'Impresora de las fotos de esta compu')+'</label><select id="f_prnsel"></select><p class="muted" id="f_pcst">Buscando el programa…</p>'+'<p class="muted"><a href="'+BOOT.base+'OMG-Cabina.zip" style="color:inherit">⬇️ Bajar la última versión de OMG Cabina.exe</a></p>'+(rem?'':prnErrHtml());
 }
 function pcBind(e){
-  var c=$('#f_prnsil');if(c)c.onchange=function(){try{localStorage.setItem('omg_prnsil',c.checked?'1':'0')}catch(x){}};
   var fb=$('#f_pcfind');if(fb){
     var find=function(avisar){
       var m=$('#f_pcfm');if(avisar&&m)m.textContent='Buscando…';
@@ -3522,7 +3520,7 @@ function checkOpen(ev){
     row('Internet y servidor',navigator.onLine===false?P.resolve(['bad','Este equipo no tiene internet. Las fotos se guardan acá y se suben cuando vuelve.']):api('getEvent',ev.id).then(function(){var s=(Date.now()-t0)/1000;return [s>12?'warn':'ok','Respondió en '+s.toFixed(1).replace('.',',')+' s'+(s>12?' (está lento)':'')]}));
     row('Cámara',!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?P.resolve(['bad','Este navegador no puede usar la cámara']):navigator.mediaDevices.getUserMedia({video:camDev()&&camDev().id?{deviceId:{ideal:camDev().id}}:{facingMode:'user'}}).then(function(s){
       if(dead){s.getTracks().forEach(function(t){t.stop()});return ['na','']}cam=s;var v=d.querySelector('#chkv');v.srcObject=s;v.style.display='block';return ['ok',(s.getVideoTracks()[0]||{}).label||'Funciona']}).catch(function(e){return ['bad',e&&e.name==='NotAllowedError'?'Falta dar permiso a la cámara':'No se pudo abrir la cámara']}));
-    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:PC.ver<PC_VER?['warn','El OMG Cabina.exe es anterior: con el nuevo no se ve la ventana de impresión']:!pcSilent()?['warn','Está apagado “Imprimir directo”: se va a ver la ventana de Chrome. Prendelo en Editar → Entrega → Impresión']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
+    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:PC.ver<PC_VER?['warn','El OMG Cabina.exe es anterior: con el nuevo no se ve la ventana de impresión']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
     row('Diseño del marco',P.resolve((strip?ev.hasTira:(ev.hasFrame||ev.hasFrameH))?['ok',strip?'Tira cargada':'Marco cargado']:['warn','Sin diseño cargado'+(strip?' para la tira':'')]));
     row('Inteligencia artificial',!ev.aiOn?P.resolve(['na','Apagada en este evento']):api('probarOpenAI',A.token).then(function(){return ['ok','La clave responde. El saldo no se ve desde acá: miralo en tu cuenta de OpenAI.']}));
     row('Galería y QR',(main.gal&&main.gal.on===false)?P.resolve(['warn','La galería está apagada']):fetch(BOOT.base+'galeria.html?x='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('La página de la galería no abre');return api('publicPhotos',main.id,1)}).then(function(r){return ['ok','Abre bien · '+(r.total||0)+' fotos']}));
@@ -3533,7 +3531,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='1dacd20acd94';
+var BUILD='fa1598ced7cf';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
