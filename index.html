@@ -63,8 +63,14 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 .stab{padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.08);cursor:pointer;font-weight:700;font-size:15px;user-select:none}
 .stab.on{background:linear-gradient(135deg,#ff3d9a,#8b5cf6)}
 #newev{flex:none;width:52px;height:52px;border-radius:50%;padding:0;font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center}
-.evtabs .subtabs{display:flex;flex-wrap:nowrap;gap:6px}
-.evtabs .stab{flex:1 1 auto;text-align:center;white-space:nowrap;padding:10px 4px;font-size:clamp(12px,3.6vw,15px)}
+.subtabs{display:flex!important;flex-wrap:nowrap!important;gap:6px}
+.subtabs .stab{flex:1 1 auto;min-width:0;text-align:center;white-space:nowrap;padding:10px 4px;font-size:clamp(12px,3.5vw,15px)}
+@media(max-width:700px){
+.subtabs.many .stab{flex:1 1 0;padding:7px 0;border-radius:14px;font-size:clamp(10px,2.9vw,13px)}
+.subtabs.many .stab .ic{display:block;font-size:18px;margin-bottom:2px}
+.row:has(>.btn~.btn):not(.savebar .row):not(:has(>:not(.btn))):not(:has(>.big,>[data-cabgo])){flex-wrap:nowrap!important;gap:6px!important;align-items:stretch}
+.row:has(>.btn~.btn):not(.savebar .row):not(:has(>:not(.btn))):not(:has(>.big,>[data-cabgo]))>.btn{flex:1 1 auto;min-width:0;padding:4px 6px;gap:4px;text-align:center;line-height:1.15;font-size:clamp(12px,3.4vw,15px)}
+}
 .prbox textarea{width:100%;min-height:220px;font-size:13px;line-height:1.4;font-family:ui-monospace,Menlo,monospace}
 .camlay{display:flex;gap:20px;align-items:flex-start;flex-direction:row-reverse;margin-top:6px}
 .camlay .camctl{flex:1;min-width:0}
@@ -98,7 +104,8 @@ input.pinfield{width:100%;text-align:center;font-size:30px;letter-spacing:10px;c
 .acch i{font-style:normal;font-size:22px;opacity:.6;transition:transform .15s}
 .acc.open>.acch i{transform:rotate(90deg)}
 .accb{display:none;padding:0 16px 16px}.acc.open>.accb{display:block}
-.savebar{position:sticky;bottom:0;z-index:20;margin-top:14px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:#1b1233;border-top:1px solid rgba(255,255,255,.14)}
+.savebar{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;margin-top:14px}
+.savebar .btn.ghost{background:#3a2a6e;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .savebar .row{flex-wrap:nowrap;gap:10px}.savebar .btn{min-height:50px;padding:0 18px}.savebar #f_save{flex:1}
 .sthumb{width:44px;height:44px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-left:8px}
 .evbtns{display:flex;gap:8px;margin-top:10px;align-items:flex-start}.evbtns>.btn{flex:1;padding:0 6px;font-size:14px;gap:5px;white-space:nowrap}.evbtns>a.btn{flex:1.4}
@@ -2741,7 +2748,7 @@ function applyMode(){
   $$('.stab[data-pg="f"]').forEach(function(t){var k=t.getAttribute('data-pk');t.style.display=(k in show&&!show[k])?'none':''});
   if(TABST.f in show&&!show[TABST.f]){TABST.f='datos';$$('.stab[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pk')==='datos')});$$('.pane[data-pg="f"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')==='datos')})}
 }
-function subTabs(g,list){return '<div class="subtabs">'+list.map(function(t){return '<div class="stab'+(t[0]===TABST[g]?' on':'')+'" data-pg="'+g+'" data-pk="'+t[0]+'">'+t[1]+'</div>'}).join('')+'</div>'}
+function subTabs(g,list){return '<div class="subtabs'+(list.length>4?' many':'')+'">'+list.map(function(t){return '<div class="stab'+(t[0]===TABST[g]?' on':'')+'" data-pg="'+g+'" data-pk="'+t[0]+'">'+t[1].replace(/^(\S+) /,'<span class="ic">$1</span> ')+'</div>'}).join('')+'</div>'}
 function paneOpen(g,k){return '<div class="pane'+(k===TABST[g]?' on':'')+'" data-pg="'+g+'" data-pane="'+k+'">'}
 var PBE={slots:null,src:null};
 function pbDefSlots(){return [{x:.08,y:.03,w:.84,h:.28},{x:.08,y:.35,w:.84,h:.28},{x:.08,y:.67,w:.84,h:.28}]}
@@ -3102,7 +3109,7 @@ function sumLoad(id,rebuild){
 function galTopHtml(e){
   if(!e.id)return '';
   var main=e.cabinOf||e.id;
-  return '<div class="notouch"><div class="row" style="flex-wrap:wrap;margin-bottom:10px"><a class="btn sm ghost" href="'+linkFor('gal',main)+'" target="_blank" rel="noopener">🔗 Abrir la galería</a><button class="btn sm ghost" type="button" id="f_galqr">📱 QR de la galería</button><button class="btn sm ghost" type="button" id="sorg">📁 Ordenar fotos en “contenido”</button></div><div id="f_gphotos"></div></div>';
+  return '<div class="notouch"><div class="row" style="flex-wrap:wrap;margin-bottom:10px"><a class="btn sm ghost" href="'+linkFor('gal',main)+'" target="_blank" rel="noopener">🔗 Abrir</a><button class="btn sm ghost" type="button" id="f_galqr">📱 QR</button><button class="btn sm ghost" type="button" id="sorg">📁 Ordenar fotos</button></div><div id="f_gphotos"></div></div>';
 }
 function galLoad(id){
   var g=A.gallery;
