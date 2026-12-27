@@ -92,6 +92,8 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 .lbx .pic img{animation:picin .4s ease backwards}
 @keyframes picin{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 .btn{transition:transform .15s ease,filter .2s ease}
+.btn.gotxt{max-width:min(92vw,900px);line-height:1.2;padding-top:12px;padding-bottom:12px;text-align:center;text-wrap:balance;overflow-wrap:anywhere}.btn.gotxt.largo{font-size:22px}@media(max-width:560px){.btn.gotxt.largo{font-size:19px}}
+.gochips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .btn:hover{filter:brightness(1.08)}
 @media(prefers-reduced-motion:reduce){.pgal img.fx{opacity:1;transform:none;transition:none}.lbx,.lbx .pic img{animation:none}}
 .pane{display:none}
@@ -1657,12 +1659,16 @@ function autoStart(){
   else if(B.pbOn&&!hasAi)pbBegin();
 }
 function liveOk(){return !B.noLive&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
+/* texto del boton de la pantalla principal: se escribe por cabina en Editar > Foto */
+var GO_TXT='Tocá el botón rojo de abajo';
+function goTxt(){return String((B.ev&&B.ev.goText)||'').trim()||GO_TXT}
+function goBtn(id){var t=goTxt();return '<button class="btn big gotxt'+(t.length>30?' largo':'')+'" id="'+id+'">'+esc(t)+'</button>'}
 function renderAiCam(){
   camFace();
   $app.innerHTML='<div class="pbwrap"><div class="pbhead">'+esc(B.ev.name)+'</div>'+
     '<div class="pbstage" id="aistage" style="aspect-ratio:3/4;width:min(94vw,calc(68vh*.75));max-height:none"><video id="aiv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video><img class="frameov" id="aiframe" alt="" style="display:none"><div class="pbov" id="aiov"></div><div class="pbflash" id="aiflash"></div></div>'+
     '<p class="muted" id="aihint">Permití el uso de la cámara cuando te lo pida 📷</p>'+
-    '<div class="row" style="justify-content:center"><button class="btn big" id="aigo">📸 Sacar foto</button>'+(albBtnOn()?'<button class="btn ghost" id="aialb">🖼️ Álbum de fotos</button>':'')+(noCancel()?'':'<button class="btn ghost" id="aicancel">Cancelar</button>')+'</div></div>';
+    '<div class="row" style="justify-content:center">'+goBtn('aigo')+(albBtnOn()?'<button class="btn ghost" id="aialb">🖼️ Álbum de fotos</button>':'')+(noCancel()?'':'<button class="btn ghost" id="aicancel">Cancelar</button>')+'</div></div>';
   var v=$('#aiv'),tok=++PB.run;
   function fail(){if(tok!==PB.run)return;B.noLive=true;pbStopCam();toast('No pude abrir la cámara en vivo: se usa la cámara del dispositivo');B.step='welcome';renderBooth()}
   camTry(function(){return navigator.mediaDevices.getUserMedia({video:camVC(),audio:false}).catch(function(e){var cp=camPref();if(cp&&cp.id)return navigator.mediaDevices.getUserMedia({video:{facingMode:PB.facing,width:{ideal:1920},height:{ideal:1080}},audio:false});throw e})},function(){return tok===PB.run}).then(function(st){
@@ -1916,7 +1922,7 @@ function renderPB(){
       '<div class="pbrow"><div class="pbcol"><div class="pbhint" id="pbhint"><span class="hand">👆</span><span>¡Mirá a la cámara!</span></div><div class="pbstage" id="pbstage" style="'+pbStageCss(Math.min(n,2))+'"><video id="pbv" playsinline muted autoplay class="'+(PB.facing==='user'?'mir':'')+'"></video>'+(B.tiraImg?'<img class="frameov" id="pbfo" alt="" style="object-fit:fill" src="'+pbSlotFrame(Math.min(n,2))+'">':'')+'<div class="pbov" id="pbov"></div><div class="pbflash" id="pbflash"></div></div><div class="pbhead" id="pbtit" style="visibility:hidden">'+pbTitle(Math.min(n,2))+'</div></div>'+
       '<div class="pbth" id="pbth">'+pbThumbs()+'</div></div>'+
       (B.error?'<div class="err">'+esc(B.error)+'</div>':'')+
-      '<div class="row" style="justify-content:center"><button class="btn big" id="pbgo">Tocá el botón ROJO para empezar ⬇️</button>'+(albBtnOn()?'<button class="btn ghost" id="pbalb">🖼️ Álbum de fotos</button>':'')+(noCancel()?'':'<button class="btn ghost" id="pbcancel">Cancelar</button>')+'</div></div>';
+      '<div class="row" style="justify-content:center">'+goBtn('pbgo')+(albBtnOn()?'<button class="btn ghost" id="pbalb">🖼️ Álbum de fotos</button>':'')+(noCancel()?'':'<button class="btn ghost" id="pbcancel">Cancelar</button>')+'</div></div>';
   }else if(B.step==='pbstyle'){
     h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(B.ev.logo)+'</div>'+(noCancel()?'':'<button class="btn ghost sm" id="pbcancel">↩︎ Volver</button>')+'</div>'+
       '<div class="center" style="min-height:0;padding:0"><h2 style="margin-top:14px">Elegí tu estilo</h2></div>'+
@@ -2217,7 +2223,7 @@ function prnDoc(u,n,fit,tr,eg){
 }
 /* ---- impresion directa: OMG Cabina.exe (Windows) recibe la hoja y la manda a la impresora sin ningun cartel.
    El programa abre la app con ?pc=1; en los demas equipos no se busca nada ---- */
-var PC={url:'http://127.0.0.1:47615',name:null,bad:false};
+var PC_VER=6,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
 try{if(/[?&]pc=1\b/.test(location.search))localStorage.setItem('omg_pc','1')}catch(e){}
 function pcHas(){if(PC.flag)return true;try{return localStorage.getItem('omg_pc')==='1'}catch(e){return false}}
 /* si la marca ?pc=1 no llego, se pregunta directamente si el programa esta abierto en esta compu */
@@ -2226,17 +2232,25 @@ function pcFind(){
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},15000);
   return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(!j.ok)return false;PC.flag=true;try{localStorage.setItem('omg_pc','1')}catch(e){}return true}).catch(function(){clearTimeout(tm);return false});
 }
+/* con el programa 6 la impresion directa se vuelve a prender sola una vez (se habia apagado por la falla de la segunda hoja) */
+function pcV6(){try{if(localStorage.getItem('omg_sil6')!=='1'){localStorage.setItem('omg_sil6','1');localStorage.setItem('omg_prnsil','1')}}catch(e){}}
+/* telon: el programa congela la pantalla mientras Chrome imprime, para que no se vea su ventana */
+function telon(ver){
+  if(!pcHas()||!pcSilent()||!(PC.ver>=6))return Promise.resolve();
+  var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},2000);
+  return fetch(PC.url+'/telon?ver='+(ver?1:0),{method:'POST',signal:ac.signal}).then(function(){clearTimeout(tm)},function(){clearTimeout(tm)});
+}
 function pcSilent(){try{return localStorage.getItem('omg_prnsil')!=='0'}catch(e){return true}}
 function pcCheck(ms){
   if(!pcHas())return Promise.resolve(false);
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},ms||4000);
-  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.ver=j.version||1;PC.list=j.impresoras||[];PC.def=j.impresora||'';PC.name=mainPrn()||PC.def;return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
+  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.ver=j.version||1;PC.last=j.ultima||'';if(PC.ver>=6)pcV6();PC.list=j.impresoras||[];PC.def=j.impresora||'';PC.name=mainPrn()||PC.def;return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
 }
 function pcPrint(url,n,cab,prn){
   var a=prnAdj(cab),p=prn!==undefined?prn:cab?(rpAll()[cab]||{}).p||'':mainPrn();
   return fetch(url).then(function(r){return r.blob()}).then(function(b){
     return fetch(PC.url+'/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(cab)+(p?'&p='+encodeURIComponent(p):''),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b,signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(90000):undefined});
-  }).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'No se pudo imprimir')});
+  }).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'No se pudo imprimir');PC.last=j.ultima||PC.last});
 }
 /* ---- la compu del photobooth imprime lo que mandan las cabinas remotas (iPad) en la impresora elegida ---- */
 var RP={busy:false,tries:{},warned:0};
@@ -2291,8 +2305,8 @@ function pcHtml(e){
   var rem=!!e.prnRemote,h='<h3 style="margin-top:14px">🖨️ Impresora</h3>';
   if(!pcHas())return h+(pcCanFind()?'<p><button class="btn sm" type="button" id="f_pcfind">🔎 Buscar el programa en esta compu</button></p><p class="muted" id="f_pcfm"></p>':'')+(rem?'<p class="muted">La impresora para estas fotos se elige en la compu del photobooth: abrí allá la app con <b>OMG Cabina.exe</b>, entrá a Editar este evento, elegí esta cabina y esta sección.</p>':'<p class="muted">Sale en la impresora que elijas en la ventana de impresión. Para imprimir sin ningún cartel, abrí la app con <b>OMG Cabina.exe</b> en Windows.</p>');
   if(rem&&!e.id)return h+'<p class="muted">Guardá el evento y después elegí la impresora.</p>';
-  return h+(rem?'':'<label class="chk"><input type="checkbox" id="f_prnsil"'+(pcSilent()?' checked':'')+'> Ocultar el cuadro de diálogo de impresión</label>')+
-    '<label class="f">'+(rem?'Impresora de esta compu para las fotos de esta cabina':'Impresora de las fotos de esta compu')+'</label><select id="f_prnsel"></select><p class="muted" id="f_pcst">Buscando el programa…</p>'+(rem?'':prnErrHtml());
+  return h+(rem?'':'<label class="chk"><input type="checkbox" id="f_prnsil"'+(pcSilent()?' checked':'')+'> Imprimir directo, sin mostrar ninguna ventana</label>')+
+    '<label class="f">'+(rem?'Impresora de esta compu para las fotos de esta cabina':'Impresora de las fotos de esta compu')+'</label><select id="f_prnsel"></select><p class="muted" id="f_pcst">Buscando el programa…</p>'+'<p class="muted"><a href="'+BOOT.base+'OMG-Cabina.zip" style="color:inherit">⬇️ Bajar la última versión de OMG Cabina.exe</a></p>'+(rem?'':prnErrHtml());
 }
 function pcBind(e){
   var c=$('#f_prnsil');if(c)c.onchange=function(){try{localStorage.setItem('omg_prnsil',c.checked?'1':'0')}catch(x){}};
@@ -2322,7 +2336,7 @@ function pcBind(e){
   };
   pcCheck(15000).then(function(ok){
     var t=$('#f_pcst');if(!t||!sel.isConnected)return;paint();
-    t.textContent=(ok&&!cab)&&PC.name&&(PC.list||[]).length&&PC.ver>=3?'✅ Conectado. Ahora imprime en: '+PC.name:!ok?'⚠️ No encuentro el programa. Cerrá la app y abrila con OMG Cabina.exe. Si Chrome pide permiso para conectarse a este equipo, tocá Permitir.':
+    t.textContent=(ok&&!cab)&&PC.name&&(PC.list||[]).length&&PC.ver>=3?(PC.ver<PC_VER?'⚠️ Conectado con un OMG Cabina.exe anterior ('+PC.ver+'). Bajá el nuevo para que no se vea más la ventana de impresión.':'✅ Conectado. Ahora imprime en: '+PC.name+(PC.last?' · Última hoja: '+PC.last:'')):!ok?'⚠️ No encuentro el programa. Cerrá la app y abrila con OMG Cabina.exe. Si Chrome pide permiso para conectarse a este equipo, tocá Permitir.':
       PC.ver<3?'⚠️ Este OMG Cabina.exe es anterior: para elegir impresora cerralo y abrí el nuevo.':
       (PC.list.length?'✅ Conectado.'+(cab?' Dejá la compu con la app abierta durante el evento.':''):'⚠️ Conectado, pero Windows no muestra ninguna impresora.');
   });
@@ -2336,6 +2350,9 @@ function printNow(url,n,done){
   n=Math.max(1,Math.min(20,n||1));
   if(!pcHas()||!pcSilent()){printBrowser(url,n,done);return}
   pcCheck().then(function(ok){
+    if(ok)return ok;
+    return new Promise(function(r){setTimeout(r,1500)}).then(function(){return pcCheck(8000)});
+  }).then(function(ok){
     if(!ok){prnErr('El programa OMG Cabina.exe no respondió; esa hoja se mandó por Chrome a la impresora predeterminada de Windows');printBrowser(url,n,done);return}
     pcPrint(url,n).then(function(){done(true)},function(e){
       /* si el programa avisa que la hoja no salio, se manda por Chrome para que la foto salga igual (ante un corte de tiempo no, para no duplicar) */
@@ -2355,7 +2372,10 @@ function printBrowser(url,n,done){
       var im=f.contentDocument.images,left=im.length;
       function go(){
         var dec=Array.prototype.map.call(im,function(x){return x.decode?x.decode().catch(function(){}):Promise.resolve()});
-        Promise.all(dec).then(function(){setTimeout(function(){var pok=true;try{f.contentWindow.focus();f.contentWindow.print()}catch(e){pok=false;toast('No pude abrir la impresión: '+e.message)}done(pok);setTimeout(function(){try{document.body.removeChild(f)}catch(x){}URL.revokeObjectURL(u)},60000)},900)})}
+        Promise.all(dec).then(function(){setTimeout(function(){telon(true).then(function(){var pok=true,sac=false,sacar=function(){if(!sac){sac=true;telon(false)}};
+          try{f.contentWindow.addEventListener('afterprint',function(){setTimeout(sacar,700)})}catch(e){}
+          try{f.contentWindow.focus();f.contentWindow.print()}catch(e){pok=false;toast('No pude abrir la impresión: '+e.message)}
+          setTimeout(sacar,pok?2500:0);done(pok);setTimeout(function(){try{document.body.removeChild(f)}catch(x){}URL.revokeObjectURL(u)},60000)})},900)})}
       var c=0;Array.prototype.forEach.call(im,function(x){if(x.complete){if(++c>=left)go()}else x.onload=x.onerror=function(){if(++c>=left)go()}});
     };
     document.body.appendChild(f);
@@ -3204,6 +3224,7 @@ function viewForm(){
     '<label class="chk"><input type="checkbox" id="f_cal"'+(e.calendarId?' checked disabled':'')+'> 📅 Agendar en Google Calendar'+(e.calendarId?' (ya agendado)':'')+'</label>'+ACC_END+'</div>'+
     '</div>'+paneOpen('f','foto')+
     '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos · 620×1844</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única · 1240×1844</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ 2 en 10×15 · 1240×922</option></select><div class="card" id="f_sizes" style="margin:10px 0 14px;padding:12px 14px"></div>'+
+    '<label class="f" for="f_gotext" style="margin-top:14px">Texto del botón de la pantalla principal</label><input type="text" id="f_gotext" maxlength="60" value="'+esc(e.goText||'')+'" placeholder="'+GO_TXT+'"><div class="gochips">'+[GO_TXT,'📸 Sacar foto','¡Empezar!'].map(function(t){return '<button class="btn ghost sm" type="button" data-gotxt="'+t+'">'+t+'</button>'}).join('')+'</div><p class="muted">Es el botón con el que el invitado arranca. Vacío dice “'+GO_TXT+'”. Cada cabina tiene el suyo.</p>'+
     '<label class="chk" style="margin-top:14px"><input type="checkbox" id="f_redo"'+(e.redoOn!==false?' checked':'')+'> Permitir repetir las fotos</label><p class="muted">Si lo desactivás, el invitado no ve “Repetir las fotos” ni “Cambiar foto”. En las tiras con impresión automática y OMG Cabina.exe, además se imprime antes de mostrar las fotos.</p>'+
     accOpen('marco','Marco')+
     '<div id="mk_frame" style="margin-top:12px">'+frPaneHtml(e,'v')+frPaneHtml(e,'h')+'<p class="muted" id="mk_halfhint" style="display:none;margin-top:12px">Al imprimir sale una hoja 10×15 para cortar por la mitad: cada foto queda de 10 × 7,5 cm.</p>'+'<label class="chk" id="mk_twinw" style="display:none"><input type="checkbox" id="f_twin"'+(e.frameTwin!==false?' checked':'')+'> Imprimir las 2 mitades con la misma foto (si lo destildás, se imprime una sola y la otra mitad queda en blanco)</label>'+'</div>'+
@@ -3501,7 +3522,7 @@ function checkOpen(ev){
     row('Internet y servidor',navigator.onLine===false?P.resolve(['bad','Este equipo no tiene internet. Las fotos se guardan acá y se suben cuando vuelve.']):api('getEvent',ev.id).then(function(){var s=(Date.now()-t0)/1000;return [s>12?'warn':'ok','Respondió en '+s.toFixed(1).replace('.',',')+' s'+(s>12?' (está lento)':'')]}));
     row('Cámara',!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?P.resolve(['bad','Este navegador no puede usar la cámara']):navigator.mediaDevices.getUserMedia({video:camDev()&&camDev().id?{deviceId:{ideal:camDev().id}}:{facingMode:'user'}}).then(function(s){
       if(dead){s.getTracks().forEach(function(t){t.stop()});return ['na','']}cam=s;var v=d.querySelector('#chkv');v.srcObject=s;v.style.display='block';return ['ok',(s.getVideoTracks()[0]||{}).label||'Funciona']}).catch(function(e){return ['bad',e&&e.name==='NotAllowedError'?'Falta dar permiso a la cámara':'No se pudo abrir la cámara']}));
-    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
+    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:PC.ver<PC_VER?['warn','El OMG Cabina.exe es anterior: con el nuevo no se ve la ventana de impresión']:!pcSilent()?['warn','Está apagado “Imprimir directo”: se va a ver la ventana de Chrome. Prendelo en Editar → Entrega → Impresión']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
     row('Diseño del marco',P.resolve((strip?ev.hasTira:(ev.hasFrame||ev.hasFrameH))?['ok',strip?'Tira cargada':'Marco cargado']:['warn','Sin diseño cargado'+(strip?' para la tira':'')]));
     row('Inteligencia artificial',!ev.aiOn?P.resolve(['na','Apagada en este evento']):api('probarOpenAI',A.token).then(function(){return ['ok','La clave responde. El saldo no se ve desde acá: miralo en tu cuenta de OpenAI.']}));
     row('Galería y QR',(main.gal&&main.gal.on===false)?P.resolve(['warn','La galería está apagada']):fetch(BOOT.base+'galeria.html?x='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('La página de la galería no abre');return api('publicPhotos',main.id,1)}).then(function(r){return ['ok','Abre bien · '+(r.total||0)+' fotos']}));
@@ -3512,7 +3533,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='1030b4c7c3cf';
+var BUILD='1dacd20acd94';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
@@ -3525,6 +3546,7 @@ function verCheck(){
 }
 if(BOOT.v==='home'){setTimeout(verCheck,5000);setInterval(verCheck,120000);document.addEventListener('visibilitychange',verCheck)}
 function bindAdmin(){
+  $$('[data-gotxt]').forEach(function(x){x.onclick=function(){var i=$('#f_gotext');i.value=x.getAttribute('data-gotxt');i.dispatchEvent(new Event('input',{bubbles:true}))}});
   $$('.tab[data-tab]').forEach(function(t){t.onclick=function(){A.tab=t.getAttribute('data-tab');if(A.tab==='ai')TABST.s='ej';else if(A.tab==='settings')TABST.s='openai';renderAdmin()}});
   var bk=$('#a_back');if(bk)bk.onclick=function(){if(A.tab==='form'&&A.touched&&!confirm('¿Salir sin guardar los cambios?'))return;A.tab='events';renderAdmin()};
   var rl=$('#a_reload');if(rl)rl.onclick=function(){if(A.tab==='events')admRefresh();else if(A.tab==='live')liveLoad(true);else goTop(BOOT.base)};
@@ -3728,7 +3750,7 @@ function bindForm(){
     if($('#f_aion').checked&&!styles.length){$('#f_err').innerHTML='<div class="err">Con la IA activada elegí al menos un estilo (pestaña IA)</div>';return}
     if(!dtValid()){$('#f_err').innerHTML='<div class="err">Revisá la fecha (DD/MM/AAAA) y la hora (HH:MM, 24 hs) en la pestaña Evento</div>';return}
     var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
-      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,prnRemote:$('#f_prnremote').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,aiQueue:$('#f_aiq').checked,albBtn:$('#f_albbtn').checked,miniBg:$('#f_minibg').checked,cab1Name:$('#f_ncab')?A.cab1:undefined,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:$('#g_on')?galRead():undefined,camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
+      sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,prnRemote:$('#f_prnremote').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,goText:$('#f_gotext').value.trim(),aiQueue:$('#f_aiq').checked,albBtn:$('#f_albbtn').checked,miniBg:$('#f_minibg').checked,cab1Name:$('#f_ncab')?A.cab1:undefined,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:$('#g_on')?galRead():undefined,camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
     var cur=A.editing||{},isCab=!!cur.cabinOf,cabs=isCab?null:A.cabs||[];
     if(cabs){var gone=(cur.cabins||[]).filter(function(c){return !cabs.some(function(x){return x.id===c.id})});
       if(gone.length&&!confirm('Vas a quitar '+gone.map(function(c){return c.name}).join(', ')+' y se borra su configuración (las fotos quedan en la galería). ¿Seguir?'))return}
