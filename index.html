@@ -199,6 +199,7 @@ body.fondoclaro .kres h2,body.fondoclaro .kres h2 *{-webkit-text-fill-color:#2a1
 .pbstage{position:relative;width:min(94vw,calc(70vh*1.33));max-height:none;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 .pbstage video{width:100%;height:100%;object-fit:cover;display:block}
 .pbstage video.mir{transform:scaleX(-1)}
+.pbstage.rec>video,.pbstage.rec>.frameov,.pbstage.rec>.pbfreeze{position:absolute;left:var(--rl);top:var(--rt);right:auto;bottom:auto;width:var(--rw);height:var(--rh);max-width:none;max-height:none}
 .frameov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:1}
 .pbstage .pbov,.pbstage .pbflash{z-index:2}
 .pbstage.tap{cursor:pointer}
@@ -1805,11 +1806,11 @@ function renderAiCam(){
     function aiFrameSet(){
       var fi=$('#aiframe');if(!fi||!v.videoWidth)return;
       var land0=window.innerWidth>window.innerHeight,F=B.half?halfFrame(land0?'h':'v'):(land0?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH));
-      if(B.half&&!F){fi.style.display='none';var sg0=$('#aistage');if(sg0){var fr0=window.innerWidth>window.innerHeight?4/3:3/4;sg0.style.aspectRatio=(fr0>1?'4/3':'3/4');sg0.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*fr0)+'px'}return}
+      if(B.half&&!F){fi.style.display='none';var sg0=$('#aistage');if(sg0){recorta(sg0,null);var fr0=window.innerWidth>window.innerHeight?4/3:3/4;sg0.style.aspectRatio=(fr0>1?'4/3':'3/4');sg0.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*fr0)+'px'}return}
       if(F&&F.src){
         fi.src=F.src;fi.style.display='block';fi.style.objectFit='fill';
         var fw=F.naturalWidth||F.width,fh=F.naturalHeight||F.height,sg=$('#aistage');
-        if(sg&&fw&&fh){var fr=fw/fh;sg.style.aspectRatio=fw+'/'+fh;sg.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*fr)+'px'}
+        if(sg&&fw&&fh){var fr=recorta(sg,huecoDe(F,0,0,fw,fh),fw/fh);sg.style.aspectRatio=fr;sg.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*fr)+'px'}
       }
     }
     var p=v.play();if(p&&p.catch)p.catch(function(){});
@@ -1987,6 +1988,32 @@ var PB={stream:null,shots:[],facing:'user',run:0,si:0,stripUrl:'',sheetUrl:'',de
 function pbSlot(i){return B.ev.pb.slots[Math.min(i,2)]}
 function pbAspect(i){var s=pbSlot(i);return (s.w*620)/(s.h*1844)}
 /* tamaño exacto del visor: misma proporcion que el cuadradito de la foto, sin recortes extra */
+/* con un tema puesto, el visor muestra solo el hueco de la foto: el borde del diseño no asoma dentro del marco del tema */
+function huecoDe(img,sx,sy,sw,sh){
+  try{
+    var k=240/Math.max(sw,sh),w=Math.max(8,Math.round(sw*k)),h=Math.max(8,Math.round(sh*k)),c=mk(w,h),g=c.getContext('2d');
+    g.drawImage(img,sx,sy,sw,sh,0,0,w,h);
+    var d=g.getImageData(0,0,w,h).data,v=new Uint8Array(w*h),q=[(h>>1)*w+(w>>1)],x0=w,y0=h,x1=0,y1=0;
+    if(d[q[0]*4+3]>40)return null;v[q[0]]=1;
+    while(q.length){var p=q.pop(),x=p%w,y=(p-x)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      [x>0?p-1:-1,x<w-1?p+1:-1,p-w,p+w].forEach(function(n){if(n>=0&&n<w*h&&!v[n]&&d[n*4+3]<=40){v[n]=1;q.push(n)}})}
+    var r={x:x0/w,y:y0/h,w:(x1+1-x0)/w,h:(y1+1-y0)/h};
+    return r.w>0.4&&r.h>0.4?r:null;
+  }catch(e){return null}
+}
+/* aplica el recorte al visor y devuelve la proporcion que queda a la vista */
+function recorta(stg,r,a){
+  var on=!!(r&&document.body.classList.contains('tema'));stg.classList.toggle('rec',on);
+  if(!on)return a;
+  stg.style.setProperty('--rl',(-r.x/r.w*100)+'%');stg.style.setProperty('--rt',(-r.y/r.h*100)+'%');
+  stg.style.setProperty('--rw',(100/r.w)+'%');stg.style.setProperty('--rh',(100/r.h)+'%');
+  return a*r.w/r.h;
+}
+function pbRecorte(i){
+  var stg=document.getElementById('pbstage'),T=B.tiraImg;if(!stg||!T)return;
+  var s=pbSlot(i),tw=T.naturalWidth||600,th=T.naturalHeight||1800,a=pbAspect(i),a2=recorta(stg,huecoDe(T,s.x*tw,s.y*th,s.w*tw,s.h*th),a);
+  if(a2!==a){stg.style.aspectRatio=a2;stg.style.width='min(74vw,calc(70vh*'+a2+'),calc((92vh - 156px)*'+a2+'))'}
+}
 function pbStageCss(i){var a=pbAspect(i);return 'aspect-ratio:'+a+';max-height:none;width:min(74vw,calc(70vh*'+a+'),calc((92vh - 156px)*'+a+'))'}
 /* camara elegida en el editor del evento (o la ultima elegida en este equipo) */
 function camDev(){try{var c=JSON.parse(localStorage.getItem('omg_cam')||'null');return (c&&c.id)?c:null}catch(x){return null}}
@@ -2095,7 +2122,7 @@ function bindPB(){
   if(B.step==='pbcam'){
     pbOpenCam();
     $('#pbgo').onclick=function(){if(!PB.stream){toast('Esperá que se prenda la cámara');return}pbRun()};
-    var pst=$('#pbstage');if(pst){pst.classList.add('tap');pst.onclick=function(){var g=$('#pbgo');if(g&&g.style.display!=='none')g.click()}}
+    var pst=$('#pbstage');if(pst){pbRecorte(Math.min(PB.shots.length,2));pst.classList.add('tap');pst.onclick=function(){var g=$('#pbgo');if(g&&g.style.display!=='none')g.click()}}
     var ab=$('#pbalb');if(ab)ab.onclick=openAlbum;
   }
   var f=$('#pbfile');if(f)f.onchange=function(){
@@ -2179,7 +2206,7 @@ function pbRun(){
     if(tok!==PB.run)return;
     var n=PB.shots.length;
     if(n>=3){pbStopCam();pbAiThenReview();return}
-    var tit=$('#pbtit'),st=$('#pbstage');if(tit){tit.style.visibility='visible';tit.innerHTML=pbTitle(n)}var hn=$('#pbhint');if(hn)hn.classList.add('on');if(st)st.style.cssText=pbStageCss(n);var fo=$('#pbfo');if(fo)fo.src=pbSlotFrame(n);
+    var tit=$('#pbtit'),st=$('#pbstage');if(tit){tit.style.visibility='visible';tit.innerHTML=pbTitle(n)}var hn=$('#pbhint');if(hn)hn.classList.add('on');if(st)st.style.cssText=pbStageCss(n);var fo=$('#pbfo');if(fo)fo.src=pbSlotFrame(n);pbRecorte(n);
     var c=gap;
     (function tick(){
       if(tok!==PB.run)return;
@@ -3701,7 +3728,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='2860972ae0c3';
+var BUILD='557488749727';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
