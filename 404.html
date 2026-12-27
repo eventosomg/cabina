@@ -2022,8 +2022,20 @@ setInterval(fsSync,400);document.addEventListener('fullscreenchange',fsSync);doc
 if('serviceWorker' in navigator&&BOOT.api&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',function(){try{navigator.serviceWorker.register(BOOT.base+'sw.js',{scope:BOOT.base}).catch(function(){})}catch(e){}})}
 var BEEP={c:null};
 function beep(f,d,v){try{var A=window.AudioContext||window.webkitAudioContext;if(!A)return;if(!BEEP.c)BEEP.c=new A();var c=BEEP.c;if(c.state==='suspended')c.resume();var o=c.createOscillator(),g=c.createGain(),t=c.currentTime;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v||0.35,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.02)}catch(e){}}
-function beepTick(){beep(880,0.16)}
-function beepShot(){beep(1320,0.14,0.45);setTimeout(function(){beep(1760,0.28,0.45)},130)}
+/* cuenta regresiva: un pip fuerte por numero */
+function beepTick(){beep(880,0.18,0.7)}
+/* clic de camara de fotos (dos golpes de ruido: se abre y se cierra el obturador), sin archivos de audio */
+function shutterInto(c){
+  var t=c.currentTime+0.01,sr=c.sampleRate;
+  [[0,0.05,2600,1],[0.11,0.09,1700,0.85]].forEach(function(k){
+    var n=Math.round(sr*k[1]),buf=c.createBuffer(1,n,sr),d=buf.getChannelData(0);
+    for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
+    var src=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+    src.buffer=buf;f.type='bandpass';f.frequency.value=k[2];f.Q.value=0.7;g.gain.value=1.6*k[3];
+    src.connect(f);f.connect(g);g.connect(c.destination);src.start(t+k[0]);
+  });
+}
+function beepShot(){try{beep(20,0.01,0.0001);if(BEEP.c)shutterInto(BEEP.c)}catch(e){}}
 document.addEventListener('pointerdown',function(){try{if(BEEP.c&&BEEP.c.state==='suspended')BEEP.c.resume();else if(!BEEP.c)beep(20,0.01,0.0001)}catch(e){}},true);
 /* cada impresora tiene sus propios ajustes: la de esta compu (cab vacio) y una por cabina remota */
 function rpAll(){try{return JSON.parse(localStorage.getItem('omg_rp')||'{}')||{}}catch(e){return {}}}
