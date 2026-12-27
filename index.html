@@ -115,6 +115,8 @@ details.more{margin-top:8px}details.more>summary{display:none}
 .pgal>div{flex:1;min-width:0}
 .pgal img{width:100%;display:block;margin:0 0 12px;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:zoom-in;background:rgba(255,255,255,.08);min-height:60px}
 .lbx{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;gap:12px;padding:12px;box-sizing:border-box;overflow:hidden;background:radial-gradient(1200px 800px at 80% -10%,#3a1670 0,transparent 60%),radial-gradient(900px 700px at -10% 110%,#7a1550 0,transparent 55%),#120a24}
+.lbx .dlpair{display:flex;gap:8px;justify-content:center;width:100%;max-width:520px;padding:0 10px;box-sizing:border-box}
+.lbx .dlpair .btn{flex:1 1 0;min-width:0;margin:0;padding-left:6px;padding-right:6px;font-size:clamp(12.5px,3.8vw,17px);white-space:nowrap;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .lbx .pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
 .lbx .nv{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
 .lbx .nv.l{left:4px}.lbx .nv.r{right:4px}
@@ -2301,7 +2303,7 @@ function prepFile(evId,fileId){
   return filePromise[fileId];
 }
 function saveBtnHtml(fileId,label,cls){
-  return (IOS&&canShareFiles())?'<button class="btn '+(cls||'')+'" data-save="'+fileId+'" data-label="'+label+'" disabled>⏳ Preparando…</button>':'';
+  return (IOS&&canShareFiles())?'<button class="btn '+(cls||'')+'" data-save="'+fileId+'" data-label="'+label+'" disabled>⏳ Preparando '+(/video/i.test(label)?'video':'foto')+'…</button>':'';
 }
 function hookSave(root,evId){
   Array.prototype.forEach.call(root.querySelectorAll('[data-save]'),function(b){
@@ -2324,8 +2326,9 @@ function openLightbox(evId,list,start,noDl,noSheet,onDel,onPrn,bars){
     var p=list[idx],sv=saveBtnHtml(p.imageId,'Descargar foto');
     d.innerHTML=(bars?bars.top:'')+'<div class="muted" style="flex:none;text-align:center">'+(idx+1)+' / '+list.length+(p.name?' · '+esc(p.name):'')+'</div>'+
       '<div class="pic"><img data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,1600)+'" alt="">'+(list.length>1?'<button class="nv l" id="lprev" aria-label="Anterior">‹</button><button class="nv r" id="lnext" aria-label="Siguiente">›</button>':'')+'</div>'+
-      '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar foto</a>')+
-      (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+(p.videoId?(saveBtnHtml(p.videoId,'Descargar video','ghost')||'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Descargar video</a>'):''))+
+      '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':'<div class="dlpair">'+(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar foto</a>')+
+      (p.videoId?(saveBtnHtml(p.videoId,'Descargar video','ghost')||'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Descargar video</a>'):'')+'</div>'+
+      (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':''))+
       (onPrn?'<button class="btn" id="lbprn">🖨 Imprimir</button>':'')+
       (onDel?'<button class="btn ghost" id="lbdel">🗑️ Eliminar</button>':'')+'<button class="btn ghost" id="lbx">← Volver a la galería</button></div>'+(bars?bars.bottom:'');
     d.querySelector('#lbx').onclick=close;
