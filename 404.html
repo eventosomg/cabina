@@ -2330,7 +2330,9 @@ function openLightbox(evId,list,start,noDl,noSheet,onDel,onPrn,bars){
       (p.videoId?(saveBtnHtml(p.videoId,'Descargar video','ghost')||'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Descargar video</a>'):'')+'</div>'+
       (p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':''))+
       (onPrn?'<button class="btn" id="lbprn">🖨 Imprimir</button>':'')+
-      (onDel?'<button class="btn ghost" id="lbdel">🗑️ Eliminar</button>':'')+'<button class="btn ghost" id="lbx">← Volver a la galería</button></div>'+(bars?bars.bottom:'');
+      (onDel?'<button class="btn ghost" id="lbdel">🗑️ Eliminar</button>':'')+(bars?'':'<button class="btn ghost" id="lbx">← Volver a la galería</button>')+'</div>'+(bars?bars.bottom+
+      /* en la galeria de invitados volver es una flecha chica arriba a la izquierda */
+      '<button id="lbx" aria-label="Volver a la galería" style="position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:30;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff1a;color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer">←</button>':'');
     d.querySelector('#lbx').onclick=close;
     var pr=d.querySelector('#lbprn');if(pr)pr.onclick=function(){onPrn(p)};
     var dl=d.querySelector('#lbdel');if(dl)dl.onclick=function(){close();onDel(p)};
@@ -2352,7 +2354,7 @@ function omgLinks(){
 /* franjas de la galeria de invitados (titulo arriba, logo y contactos abajo): las usan la galeria y la foto abierta */
 function galBars(r){
   var g=r.gal||{};
-  return {top:'<div class="gbar" style="flex:none;align-self:stretch;padding:calc(12px + env(safe-area-inset-top)) 12px 12px;background:#1b0f36f2;border-bottom:1px solid #ffffff22"><h2 style="text-align:center;margin:0">'+esc(g.title||r.evName)+'</h2></div>',
+  return {top:'<div class="gbar" style="flex:none;align-self:stretch;padding:calc(12px + env(safe-area-inset-top)) 56px 12px;background:#1b0f36f2;border-bottom:1px solid #ffffff22"><h2 style="text-align:center;margin:0">'+esc(g.title||r.evName)+'</h2></div>',
     bottom:'<div class="gbar" style="flex:none;align-self:stretch;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #ffffff22;background:#1b0f36f2">'+(g.showLogo===false?'':'<img src="'+(r.logo||OMG_LOGO)+'" alt="OMG Photobooth" style="height:48px;max-width:90px;object-fit:contain;flex:none">')+omgLinks()+'</div>'};
 }
 function bootGal(){
