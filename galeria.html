@@ -167,6 +167,32 @@ function add(to){
   })(shown);
   $('#more').style.display=shown<G.list.length?'':'none';
 }
+/* estadisticas anonimas: se juntan en el celular y se mandan de a tandas. Los equipos de OMG no cuentan */
+var GS=(function(){
+  var P=null,tm=0,ev='',busy=false;
+  function own(){try{return !!(localStorage.getItem('omg_dk')||localStorage.getItem('omg_team')||sessionStorage.getItem('omg_t'))}catch(e){return false}}
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
+  function key(){return 'omg_gst_'+ev}
+  function load(){if(P)return;try{P=JSON.parse(ls(key())||'null')}catch(e){}if(!P||!P.c)P={c:{},p:{},b:''}}
+  function nid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+  function flush(bye){
+    clearTimeout(tm);tm=0;if(!P||!ev||busy||!Object.keys(P.c).length)return;
+    var X=P;if(!X.b)X.b=nid();ls(key(),JSON.stringify(X));
+    var body=JSON.stringify({fn:'galHit',args:[ev,X.b,X.c,X.p]});
+    if(bye&&navigator.sendBeacon){if(navigator.sendBeacon(API,body)){P={c:{},p:{},b:''};ls(key(),null)}return}
+    P={c:{},p:{},b:''};busy=true;
+    fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,keepalive:true}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw 0;busy=false;ls(key(),Object.keys(P.c).length?JSON.stringify(P):null);if(Object.keys(P.c).length)arm()}).catch(function(){
+      /* no llego: se guarda y viaja con la proxima  */
+      busy=false;var n=P;P=X;if(Object.keys(n.c).length){P.b='';for(var k in n.c)P.c[k]=(P.c[k]||0)+n.c[k];for(var q in n.p)P.p[q]=(P.p[q]||0)+n.p[q]}ls(key(),JSON.stringify(P));
+    });
+  }
+  function arm(){clearTimeout(tm);tm=setTimeout(flush,12000)}
+  function hit(k,pid,n){if(!ev||own())return;load();if(P.b&&!busy)P.b='';P.c[k]=(P.c[k]||0)+(n||1);if(pid)P.p[pid]=(P.p[pid]||0)+1;ls(key(),JSON.stringify(P));arm()}
+  /* una visita por celular cada 30 minutos */
+  function visit(id,k){ev=id;if(own())return;var a=+ls('omg_gsv_'+k+id)||0;if(Date.now()-a>1800000){ls('omg_gsv_'+k+id,String(Date.now()));hit(k)}if(!ls('omg_gsu_'+id)){ls('omg_gsu_'+id,'1');hit('u')}}
+  document.addEventListener('visibilitychange',function(){if(document.hidden)flush(true)});window.addEventListener('pagehide',function(){flush(true)});
+  return {hit:hit,visit:visit};
+})();
 /* ---- elegir varias ---- */
 var MAX=20,busy=false;
 function setSel(s){if(busy)return;sel=s;$('#main').classList.toggle('sel',!!s);if(!s)[].forEach.call(document.querySelectorAll('.it.on'),function(e){e.classList.remove('on')});READY=null;info();bars()}
@@ -179,7 +205,7 @@ var READY=null;
 function selBar(){var n=Object.keys(sel).length;return READY?'<button class="b p" id="bget" style="flex:1;max-width:420px;min-height:50px">📲 Guardar '+READY.length+(READY.length===1?' foto':' fotos')+'</button>':'<button class="b p" id="bget" style="flex:1;max-width:420px;min-height:50px"'+(n&&!busy?'':' disabled')+'>'+(n?'Descargar '+n+(n===1?' foto':' fotos'):'Elegí las fotos')+'</button>'}
 function canShare(fs){try{return !!(navigator.share&&navigator.canShare&&navigator.canShare({files:fs}))}catch(e){return false}}
 function bindSel(){$('#bget').onclick=function(){
-  if(READY){share(READY).then(function(r){if(r)setSel(null)});return}
+  if(READY){var rl=G.list.filter(function(p){return sel[p.id]});share(READY).then(function(r){if(r){many(rl);setSel(null)}});return}
   var l=G.list.filter(function(p){return sel[p.id]}),out=[],bad=0,i=0;busy=true;
   var b=$('#bget');b.disabled=true;
   function step(){b.textContent='Preparando '+(out.length+bad)+' de '+l.length+'…'}step();
@@ -190,9 +216,11 @@ function bindSel(){$('#bget').onclick=function(){
     if(!fs.length){bars();return}
     if(IOS&&canShare(fs)){READY=fs;bars();return}
     fs.forEach(function(f,k){setTimeout(function(){save(f)},k*450)});
+    many(l.slice(0,fs.length));
     setTimeout(function(){setSel(null);if(!bad)toast('Listo ✓ Buscalas en Descargas')},fs.length*450);
   });
 }}
+function many(l){GS.hit('m');l.forEach(function(p){GS.hit('d',p.id)})}
 function share(fs){return navigator.share({files:fs}).then(function(){return true}).catch(function(e){if(e&&e.name!=='AbortError')toast('No se pudo abrir el menú. Mantené apretada la foto y elegí “Guardar imagen”.');return false})}
 function save(f){var a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)}
 var FILES={};
@@ -216,14 +244,14 @@ document.addEventListener('keydown',function(e){if(!view)return;if(e.key==='Esca
 function go(n){var i=ix(view.getAttribute('data-p')),l=G.list.length;show(G.list[(i+n+l)%l].id)}
 function dlBtn(id,label,cls){return IOS&&canShare([new File(['x'],'a.jpg',{type:'image/jpeg'})])?'<button class="b '+cls+'" data-get="'+id+'" data-l="'+label+'" disabled>⏳ '+label+'</button>':'<a class="b '+cls+'" href="https://drive.google.com/uc?export=download&id='+id+'">⬇︎ '+label+'</a>'}
 function show(id){
-  var i=ix(id),p=G.list[i],l=G.list.length;view.setAttribute('data-p',id);
+  var i=ix(id),p=G.list[i],l=G.list.length;if(view.getAttribute('data-p')!==id)GS.hit('o');view.setAttribute('data-p',id);
   view.innerHTML='<div id="top" class="bar">'+esc(title())+'</div><button class="rd x" aria-label="Volver a la galería">←</button><a class="rd sh" id="wsh" aria-label="Compartir por WhatsApp" title="Compartir por WhatsApp" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent('Mirá esta foto de '+title()+' 📸 '+linkOf(p))+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></a><div class="n">'+(i+1)+' / '+l+(p.name?' · '+esc(p.name):'')+'</div><div class="pic"><img data-id="'+p.imageId+'" alt="Foto '+(i+1)+' en '+esc(title())+'" src="'+th(p.imageId,1600)+'">'+(l>1?'<button class="rd l" aria-label="Anterior">‹</button><button class="rd r" aria-label="Siguiente">›</button>':'')+'</div>'+
     '<div class="ac">'+(canDl()?dlBtn(p.imageId,'Descargar foto','p')+(p.videoId?dlBtn(p.videoId,'Descargar video',''):''):'')+'</div><div id="bot2" class="bar">'+logoHtml()+links()+'</div>';
   $('.x',view).onclick=back;if(l>1){$('.l',view).onclick=function(){go(-1)};$('.r',view).onclick=function(){go(1)};new Image().src=th(G.list[(i+1)%l].imageId,1600)}
   [].forEach.call(view.querySelectorAll('[data-get]'),function(b){
     var fid=b.getAttribute('data-get'),lb=b.getAttribute('data-l'),f=null;
     file(fid).then(function(x){f=x;b.disabled=false;b.textContent='📲 '+lb}).catch(function(){var a=document.createElement('a');a.className=b.className;a.href='https://drive.google.com/uc?export=download&id='+fid;a.textContent='⬇︎ '+lb;b.replaceWith(a)});
-    b.onclick=function(){if(f)share([f])};
+    b.onclick=function(){if(f)share([f]).then(function(r){if(r)hitFile(p,fid)})};
   });
   zoom($('.pic',view),$('.pic img',view));
 }
@@ -246,7 +274,7 @@ function zoom(box,im){
   box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
 }
 /* ---- datos: primero lo guardado en el telefono, despues lo nuevo ---- */
-var CK='omg_g_'+KEY,wait=30000,timer=0,asking=false,lastAsk=0;
+var SEENV=0,CK='omg_g_'+KEY,wait=30000,timer=0,asking=false,lastAsk=0;
 function keep(){store(CK,{id:G.id,k:G.k,evName:G.evName,gal:G.gal,list:G.list.slice(0,600),off:G.off,n:G.list.length})}
 function merge(r){if(r.gal){return {id:r.id,k:r.k||'',evName:r.evName,gal:r.gal,list:r.list,off:r.off}}return {id:r.id,k:r.k,evName:G.evName,gal:G.gal,list:r.list,off:r.off}}
 function put(n){
@@ -269,7 +297,13 @@ function tick(){
   return p.then(function(n){wait=n?30000:Math.min(240000,wait*2);first()},function(e){if(!G)fail(e);wait=G?Math.min(240000,wait*2):8000}).then(function(){asking=false;clearTimeout(timer);timer=setTimeout(tick,wait)});
 }
 function fail(e){$('#main').innerHTML='<p class="msg">'+(e.app?esc(/no encontrad/i.test(e.message)?'No encontramos este evento. Revisá el link.':e.message):'No pudimos cargar las fotos. Reintentando…')+'</p>'}
-function first(){if(WANT&&G&&G.list){var w=WANT;WANT='';if(PID.test(w)&&ix(w)>=0)open(w);else toast('Esa foto ya no está en la galería')}}
+function first(){if(G&&G.id&&!G.off&&!SEENV){SEENV=1;GS.visit(G.id,'v')}if(WANT&&G&&G.list){var w=WANT;WANT='';if(PID.test(w)&&ix(w)>=0)open(w);else toast('Esa foto ya no está en la galería')}}
+document.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a');if(!a)return;var h=a.href||'',id=view&&view.getAttribute('data-p'),p=id&&G.list[ix(id)];
+  if(a.id==='wsh')GS.hit('s');else if(h.indexOf('wa.me/549')>0)GS.hit('w');else if(h.indexOf('instagram.com')>0)GS.hit('i');
+  else if(p&&h.indexOf('export=download')>0)hitFile(p,h.split('id=')[1]);
+},true);
+function hitFile(p,fid){if(fid===p.videoId)GS.hit('dv');else GS.hit('d',p.id)}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastAsk>20000){wait=30000;clearTimeout(timer);tick()}});
 window.addEventListener('online',function(){clearTimeout(timer);tick()});
 window.addEventListener('resize',function(){var b=$('#grid');if(b&&G&&G.list.length&&+b.getAttribute('data-n')!==ncol())grid()});
@@ -277,7 +311,7 @@ if(history.state&&history.state.f)try{history.replaceState(null,'')}catch(e){}
 $('#bot').innerHTML='<img src="'+LOGO+'" alt="OMG Photobooth">'+links();
 if(!KEY){fail({app:true,message:'no encontrado'});return}
 var c=store(CK);
-if(c&&c.list&&c.gal){G=c;draw();if(c.list.length!==c.n)G.k=G.k;if(WANT&&ix(WANT)>=0)first()}
+if(c&&c.list&&c.gal){G=c;draw();if(c.list.length!==c.n)G.k=G.k;if(!WANT||ix(WANT)>=0)first()}
 else{var s='';for(var i=0;i<2;i++)s+='<div><div class="it sk"></div><div class="it sk"></div></div>';$('#grid').innerHTML=s}
 tick();
 })();
