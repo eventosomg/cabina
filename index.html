@@ -169,6 +169,25 @@ details.more{margin-top:8px}details.more>summary{display:none}
 .lbx .pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
 .lbx .nv{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
 .lbx .nv.l{left:4px}.lbx .nv.r{right:4px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-top:8px}
+.fop{display:flex;flex-direction:column;gap:6px;align-items:center;padding:5px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.07);color:inherit;font:inherit;font-size:13px;line-height:1.2;cursor:pointer}
+.fop.on{border-color:#ff3d9a;background:rgba(255,61,154,.22)}
+.fop img,.fop i{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:9px}
+.fop i{background:radial-gradient(120px 90px at 80% 0,#3a1670,transparent 70%),radial-gradient(100px 90px at 0 100%,#7a1550,transparent 60%),#120a24}
+body.fondo .pbhead{background:rgba(18,10,36,.62)}
+body.fondo .btn.ghost{background:rgba(18,10,36,.62)}
+body.fondo .card,body.fondo .sty{background-color:rgba(18,10,36,.66)}
+body.fondo h1,body.fondo h2,body.fondo p,body.fondo .pbhint{text-shadow:0 2px 12px rgba(0,0,0,.65)}
+body.fondoclaro{color:#2a1840}
+body.fondoclaro h1,body.fondoclaro h2,body.fondoclaro p,body.fondoclaro .pbhint{text-shadow:0 1px 10px rgba(255,255,255,.95)}
+body.fondoclaro .muted{opacity:.85}
+body.fondoclaro .pbhead{background:rgba(255,255,255,.85);border-color:rgba(60,30,90,.18)}
+body.fondoclaro .btn.ghost{background:rgba(255,255,255,.88);border-color:rgba(60,30,90,.22);color:#2a1840}
+body.fondoclaro .card,body.fondoclaro .sty{background-color:rgba(255,255,255,.82);border-color:rgba(60,30,90,.15)}
+body.fondoclaro .sty.on{border-color:#ff3d9a}
+body.fondoclaro input:not([type=checkbox]),body.fondoclaro select{background:#fff;color:#2a1840;border-color:rgba(60,30,90,.25)}
+body.fondo .kres h2,body.fondo .kres h2 *{background:none;-webkit-text-fill-color:#fff;color:#fff}
+body.fondoclaro .kres h2,body.fondoclaro .kres h2 *{-webkit-text-fill-color:#2a1840;color:#2a1840}
 .pbwrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px;min-height:100vh;box-sizing:border-box;justify-content:center}
 .pbhead{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:8px 26px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);font-size:24px;font-weight:800;text-align:center;letter-spacing:.3px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .pbhead b{font-size:1.15em;background:linear-gradient(135deg,#ff3d9a,#7c5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1347,6 +1366,7 @@ function useNext(){
   if(ev.camfx)cfxSeed(ev.camfx);
   B.ev=ev;B.half=!!(ev.pbLayout==='frame'&&ev.frameSize==='half');B.aiStrip=!!(ev.ai&&ev.pbLayout==='strip');B.pbOn=B.aiStrip||ev.styles.some(function(s){return s.pb});ev.styles=ev.styles.filter(function(s){return !s.pb});B.style=ev.styles[0]?ev.styles[0].key:null;
   B.frameImg=n.f;B.frameImgH=n.h;B.tiraImg=n.t;
+  if(B.mode==='kiosk')bgApply((ev.txt||{}).fondo);
   if(ev.ai&&!B.aiStrip)setTimeout(function(){faceLoad().catch(function(){})},1500);
 }
 function boothIdle(){
@@ -1673,6 +1693,23 @@ var TXT=[
  ['cel','📱 En el celular del invitado',[['cel_espera','Mientras se dibuja','Tu caricatura se está dibujando','h'],['cel_abierta','Aclaración mientras espera','Dejá esta página abierta: el dibujo aparece solo.','p'],['cel_mira','Cuando se ve dibujar','✏️ Mirá cómo te dibujamos','h'],['cel_guardar','Botón guardar','📲 Guardar en fotos','b'],['cel_video','Botón video','🎬 Descargar video','b'],['cel_ayuda','Ayuda al final','También podés mantener apretada la foto y elegir “Agregar a Fotos”.','p']]]
 ];
 var TXD={};TXT.forEach(function(g){g[2].forEach(function(x){TXD[x[0]]=x[2]})});
+/* fondos propios para la pantalla de la cabina (se guardan en txt.fondo). [clave, nombre, claro] */
+var FONDOS=[['cortina-roja','Cortina roja'],['cortina-azul','Cortina azul'],['cortina-dorada','Cortina dorada'],['hojas','Hojas verdes'],['hojas-claro','Eucalipto',1],['flores','Flores',1],['pastel','Pastel',1],['globos','Globos',1],['confeti','Confeti'],['brillos','Brillos dorados'],['neon','Neón'],['luces','Madera y luces'],['estrellas','Noche estrellada'],['retro','Retro',1]];
+var FONDO_URL='https://eventosomg.github.io/cabina/fondo-';
+function bgApply(key){
+  var f=FONDOS.filter(function(x){return x[0]===key})[0],o=document.getElementById('kbg'),st=document.getElementById('kbgcss');
+  document.body.classList.toggle('fondo',!!f);document.body.classList.toggle('fondoclaro',!!(f&&f[2]));
+  if(!f){if(o)o.remove();if(st)st.remove();return}
+  if(!o){o=document.createElement('div');o.id='kbg';document.body.insertBefore(o,document.body.firstChild)}
+  if(!st){st=document.createElement('style');st.id='kbgcss';document.head.appendChild(st)}
+  var u=FONDO_URL+f[0];
+  st.textContent='#kbg{position:fixed;inset:0;z-index:0;pointer-events:none;background:url('+u+'-v.jpg) center/cover no-repeat}@media(orientation:landscape){#kbg{background-image:url('+u+'-h.jpg)}}#app{position:relative;z-index:1}';
+}
+function bgPicker(e){
+  var cur=(e.txt||{}).fondo||'';
+  return '<input type="hidden" class="f_tx" id="f_fondo" data-tx="fondo" value="'+esc(cur)+'"><div class="fgrid">'+
+    [['','El de siempre']].concat(FONDOS).map(function(f){return '<button type="button" class="fop'+(f[0]===cur?' on':'')+'" data-fondo="'+f[0]+'" aria-pressed="'+(f[0]===cur)+'">'+(f[0]?'<img loading="lazy" alt="" src="'+FONDO_URL+f[0]+'-t.jpg">':'<i></i>')+'<span>'+f[1]+'</span></button>'}).join('')+'</div>';
+}
 function txOf(o,k){var v=o&&o[k];return v?String(v):TXD[k]}
 /* texto ya listo para poner en la pantalla */
 function T(k){return esc(txOf(B.ev&&B.ev.txt,k))}
@@ -2954,7 +2991,9 @@ function txPaint(){
     box.innerHTML=h;
   });
 }
-function txBind(){$$('.f_tx').concat([$('#f_welcome'),$('#f_gotext')]).forEach(function(i){if(i)i.addEventListener('input',txPaint)});txPaint()}
+function txBind(){
+  $$('.fop').forEach(function(b){b.onclick=function(){$('#f_fondo').value=b.dataset.fondo;$$('.fop').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});accSum()}});
+  $$('.f_tx').concat([$('#f_welcome'),$('#f_gotext')]).forEach(function(i){if(i)i.addEventListener('input',txPaint)});txPaint()}
 function accOpen(k,title,id){var o=!!(A.acc&&A.acc[k]);return '<div class="acc'+(o?' open':'')+'" data-acc="'+k+'"'+(id?' id="'+id+'"':'')+'><button type="button" class="acch" aria-expanded="'+o+'"><span><b>'+title+'</b><small></small></span><i>›</i></button><div class="accb">'}
 var ACC_END='</div></div>';
 function accSum(){
@@ -2963,6 +3002,7 @@ function accSum(){
   var strip=$('#f_layout')&&layoutVal()==='strip';
   set('marco',(strip?(A.tiraData||(A.tiraData!==null&&e.hasTira)):(A.frameData||A.frameHData||e.hasFrame||e.hasFrameH))?'Diseño cargado':'Sin diseño todavía');
   set('adv','Link, cabinas y calendario');
+  var fv=v('f_fondo'),fx=FONDOS.filter(function(x){return x[0]===fv})[0];set('p_bg',fx?fx[1]:'El de siempre');
   set('p_ini','Bienvenida, botones y textos');set('p_foto',(strip?v('f_pbgap')+' s entre fotos · ':'')+(on('f_redo')?'se pueden repetir':'sin repetir'));set('p_proc','Video y textos de espera');set('p_cel','Textos de la página del QR');
   var st=$$('.f_sty').filter(function(x){return x.checked&&x.value!=='personalizado'}).map(function(x){return x.parentNode.textContent.trim()});
   set('estilos',st.length?st.join(' · '):'Ninguno elegido');
@@ -3276,6 +3316,7 @@ function viewForm(){
     ACC_END+'</div>'+
     '</div>'+paneOpen('f','pant')+
     '<p class="muted">Todo lo que ve el invitado, ordenado por momento. En los textos, si dejás el casillero vacío sale el de siempre (el que se ve en gris).</p>'+
+    accOpen('p_bg','🖼️ Fondo de la pantalla')+'<p class="muted">Se ve detrás de la cabina mientras está funcionando. No sale en las fotos.</p>'+bgPicker(e)+ACC_END+
     accOpen('p_ini','🏁 Inicio')+txPrevHtml('ini')+
     '<div'+(e.cabinOf?' style="display:none"':'')+'>'+
     '<label class="f">Mensaje de bienvenida</label><input type="text" id="f_welcome" maxlength="140" value="'+esc(e.welcome||'')+'" placeholder="Ej: ¡Sacate una selfie y mirá cómo te dibujamos!">'+
@@ -3576,7 +3617,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='abc2fbea4475';
+var BUILD='2123dfc4b213';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){

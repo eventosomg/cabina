@@ -28,6 +28,12 @@ self.addEventListener('fetch',function(e){
     }));
     return;
   }
+  if(u.origin===self.location.origin&&/\/fondo-[a-z-]+\.jpg$/.test(u.pathname)){
+    e.respondWith(caches.match(r).then(function(m){
+      return m||fetch(r).then(function(res){if(res&&(res.ok||res.type==='opaque')){var cp=res.clone();caches.open(V).then(function(c){c.put(r,cp)})}return res});
+    }));
+    return;
+  }
   if(u.origin===self.location.origin){
     e.respondWith(fetch(r).catch(function(){return caches.match(r,{ignoreSearch:true}).then(function(m){return m||Response.error()})}));
   }
