@@ -11,7 +11,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="OMG Cabina">
-<link rel="apple-touch-icon" href="/cabina/icono.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/cabina/omg-icono-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/cabina/omg-icono-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/cabina/omg-icono-32.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -112,10 +114,11 @@ input.pinfield{width:100%;text-align:center;font-size:30px;letter-spacing:10px;c
 .livebtn{width:100%;margin-bottom:8px}
 .ltiles{display:flex;gap:8px;margin-bottom:10px}.ltiles .ltile{flex:1;margin:0;padding:12px 4px;text-align:center}.ltile b{display:block;font-size:30px}.ltile span{font-size:12px}
 #jobchip{position:fixed;right:10px;bottom:10px;z-index:30;pointer-events:none;background:#140a28d9;border:1px solid #ffffff40;border-radius:12px;padding:7px 11px;font-size:13px;font-weight:600}
-.dlw{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:20px;text-align:center;gap:14px}
+.dlw{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 130px);min-height:calc(100dvh - 130px);padding:14px 16px 84px;text-align:center;gap:14px}
+.center.dlp{min-height:0;padding:16px 16px 110px}
 .dlring{position:relative;width:min(58vw,230px);aspect-ratio:1}.dlring svg{width:100%;height:100%;transform:rotate(-90deg)}.dlring circle{fill:none;stroke-width:9;stroke:#ffffff1f}.dlring .fg{stroke:#ff3d9a;stroke-linecap:round;transition:stroke-dashoffset 1s linear}
 .dlring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px}.dlring b.pen{animation:pen 1s ease-in-out infinite alternate}@keyframes pen{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
-#dlcv{max-width:92vw;max-height:72vh;max-height:72dvh;border-radius:14px;background:#fff;box-shadow:0 14px 50px #0008}
+#dlcv{max-width:92vw;max-height:calc(100vh - 290px);max-height:calc(100dvh - 290px);border-radius:14px;background:#fff;box-shadow:0 14px 50px #0008}
 .lprn{margin-bottom:10px}
 .gstg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.gst{margin:0;padding:10px 5px;text-align:center;border-radius:14px}.gst b{display:block;font-size:20px;line-height:1.3}
 .sech{margin:20px 0 8px;font-size:17px}.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #ffffff14;font-size:15px}.srow:first-child{border-top:0}.srow small{opacity:.6;margin-left:4px}.srow b{white-space:nowrap}
@@ -2550,20 +2553,22 @@ var GS=(function(){
   return {hit:hit,visit:visit};
 })();
 function bootDl(){
-  if(BOOT.api)document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="export=download"]');if(a&&DLP)GS.hit(a.href.indexOf(DLP.videoId||'-')>0?'dv':'d',a.href.indexOf(DLP.videoId||'-')>0?'':BOOT.id)},true);
+  if(BOOT.api)document.addEventListener('click',function(e){var l=e.target.closest&&e.target.closest('a'),h=l&&l.href||'';if(h.indexOf('wa.me/549')>0)GS.hit('w');else if(h.indexOf('instagram.com')>0)GS.hit('i');var a=e.target.closest&&e.target.closest('a[href*="export=download"]');if(a&&DLP)GS.hit(a.href.indexOf(DLP.videoId||'-')>0?'dv':'d',a.href.indexOf(DLP.videoId||'-')>0?'':BOOT.id)},true);
   $app.innerHTML='<div class="center"><div class="spinner"></div></div>';
   var tries=0,vt=0;
+  function fix(r,mid){var b=galBars(r),k='class="gbar" style="';
+    return b.top.replace(k,k+'position:sticky;top:0;z-index:20;').replace('<h2 style="','<h2 id="dltit" style="min-height:1.2em;')+mid+b.bottom.replace(k,k+'position:fixed;left:0;right:0;bottom:0;z-index:20;')}
   function show(p){
     if(BOOT.api&&!DLP)GS.visit(BOOT.ev,'q');DLP=p;
     var g=p.gal||{};galApply(g);
-    swapApp('<div class="center" style="padding:18px">'+(g.showLogo===false?'':'<div class="brand" style="margin-bottom:12px">'+brandHtml(g.logo||p.logo)+'</div>')+'<h2>'+esc(g.title||p.evName)+'</h2>'+(g.dlMsg?'<p>'+esc(g.dlMsg)+'</p>':'')+
+    swapApp(fix(p,'<div class="center dlp">'+(g.hasLogo&&g.logo&&g.showLogo!==false?'<div class="brand" style="margin-bottom:12px">'+brandHtml(g.logo)+'</div>':'')+(g.dlMsg?'<p>'+esc(g.dlMsg)+'</p>':'')+
       (p.name?'<p>Dibujo de '+esc(p.name)+'</p>':'')+
       '<img class="final" src="'+thumbUrl(p.imageId,1400)+'" alt="Tu dibujo">'+
       '<div class="row" style="justify-content:center;margin:18px 0"><a class="btn dlfb"'+((IOS&&canShareFiles())?' style="display:none"':'')+' href="'+dlUrl(p.imageId)+'" target="_top">📲 Guardar en fotos</a>'+(p.videoId?'<a class="btn ghost dlfb"'+((IOS&&canShareFiles())?' style="display:none"':'')+' href="'+dlUrl(p.videoId)+'" target="_top">🎬 Descargar video</a>':'')+'</div>'+
       '<div class="row" style="justify-content:center;margin:0 0 18px">'+saveBtnHtml(p.imageId,'Guardar en Fotos')+(p.videoId?saveBtnHtml(p.videoId,'Guardar video en Fotos','ghost'):'')+'</div>'+
       (p.videoId?'<video id="dlvid" controls autoplay muted loop playsinline poster="'+thumbUrl(p.imageId,800)+'" style="width:min(92vw,420px);max-height:70vh;border-radius:16px;background:#000"></video>':p.videoPending?'<p class="muted" id="dlwait">🎬 Tu video se está terminando de subir. Aparece acá solo en un ratito.</p>':'')+
       ((g.on!==false&&g.showAll!==false)?'<div class="row" style="justify-content:center;margin:14px 0 0"><a class="btn ghost" href="'+prettyUrl('gal',{id:BOOT.ev,slug:g.slug})+'" target="_top">🖼️ '+esc(g.btnText||'Ver toda la galería')+'</a></div>':'')+
-      '<p class="muted" style="margin-top:14px">También podés mantener apretada la foto y elegir “Agregar a Fotos”.</p></div>','dl');
+      '<p class="muted" style="margin-top:14px">También podés mantener apretada la foto y elegir “Agregar a Fotos”.</p></div>'),'dl');
     hookSave($app,BOOT.ev);
     if(p.videoId)dlVideo(BOOT.ev,p.videoId);else if(p.videoPending)waitVideo();
   }
@@ -2576,14 +2581,14 @@ function bootDl(){
   function waiting(){
     if($('#dlring'))return;
     var PH=['Afilando los lápices ✏️','Buscando tu mejor ángulo 😎','Marcando los contornos 🖊️','Eligiendo los colores 🎨','Agregando un poco de magia ✨'],C=2*Math.PI*52,n=0;
-    $app.innerHTML='<div class="dlw"><div class="brand" id="dlbr" style="justify-content:center">'+brandHtml(null)+'</div><h2 style="margin:0">Tu caricatura se está dibujando</h2><div class="dlring" id="dlring" role="timer"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" stroke-dasharray="'+C+'"/></svg><b></b></div><p id="dlph" style="margin:0;font-size:18px"></p><p class="muted" style="margin:0;max-width:320px">Dejá esta página abierta: el dibujo aparece solo.</p></div>';
+    $app.innerHTML=fix(look&&look.gal?look:{evName:'',gal:{}},'<div class="dlw"><h2 style="margin:0">Tu caricatura se está dibujando</h2><div class="dlring" id="dlring" role="timer"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" stroke-dasharray="'+C+'"/></svg><b></b></div><p id="dlph" style="margin:0;font-size:18px"></p><p class="muted" style="margin:0;max-width:320px">Dejá esta página abierta: el dibujo aparece solo.</p></div>');
     (function tick(){
       var r=$('#dlring');if(!r)return;var l=left(),b=r.querySelector('b');
       if(l>0){b.textContent=l;r.querySelector('.fg').style.strokeDashoffset=C*(1-Math.min(1,l/Math.max(1,EST)))}
       else{if(!b.classList.contains('pen')){b.className='pen';b.textContent='✏️';r.querySelector('.fg').style.strokeDashoffset=0}}
       $('#dlph').textContent=l>0?PH[Math.floor(n/4)%PH.length]:l>-25?'¡Últimos trazos!':'Está tardando un poquito más. ¡Ya casi!';n++;setTimeout(tick,1000);
     })();
-    if(!look){look=1;api('getGal',BOOT.ev).then(function(g){if($('#dlring')){galApply(g);if(g.logo&&g.showLogo!==false)$('#dlbr').innerHTML=brandHtml(g.logo)}}).catch(function(){})}
+    if(!look){look=1;api('openGallery',BOOT.ev,9e12,'').then(function(r){var g=r.gal||{};look={gal:g,evName:r.evName||'',logo:g.hasLogo?null:g.logo};if($('#dlring')){galApply(g);$('#dltit').textContent=g.title||r.evName||''}}).catch(function(){})}
   }
   /* la primera vez que abre, ve el dibujo haciendose; despues aparecen los botones */
   function reveal(p){
@@ -2594,7 +2599,7 @@ function bootDl(){
     var lim=setTimeout(fin,25000);
     api('getFileData',BOOT.ev,p.imageId).then(function(d){return loadImg('data:'+d.mime+';base64,'+d.b64)}).then(function(im){
       if(over)return;clearTimeout(lim);var g=p.gal||{},W=720,H=Math.round(720*im.naturalHeight/im.naturalWidth);galApply(g);
-      $app.innerHTML='<div class="dlw"><h2 style="margin:0">✏️ Mirá cómo te dibujamos</h2><canvas id="dlcv" width="'+W+'" height="'+H+'"></canvas><button class="btn ghost sm" type="button" id="dlskip">Saltar</button></div>';
+      $app.innerHTML=fix(p,'<div class="dlw"><h2 style="margin:0">✏️ Mirá cómo te dibujamos</h2><canvas id="dlcv" width="'+W+'" height="'+H+'"></canvas><button class="btn ghost sm" type="button" id="dlskip">Saltar</button></div>');
       $('#dlskip').onclick=fin;lim=setTimeout(fin,60000);
       return runDrawing($('#dlcv'),im,null,null,null,true).then(function(){clearTimeout(lim);setTimeout(fin,900)});
     }).catch(fin);
@@ -3476,7 +3481,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='2c72db190773';
+var BUILD='fa0c15e5b246';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
