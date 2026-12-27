@@ -104,6 +104,13 @@ input.pinfield{width:100%;text-align:center;font-size:30px;letter-spacing:10px;c
 .acch i{font-style:normal;font-size:22px;opacity:.6;transition:transform .15s}
 .acc.open>.acch i{transform:rotate(90deg)}
 .accb{display:none;padding:0 16px 16px}.acc.open>.accb{display:block}
+.livebtn{width:100%;margin-bottom:8px}
+.ltiles{display:flex;gap:8px;margin-bottom:10px}.ltiles .ltile{flex:1;margin:0;padding:12px 4px;text-align:center}.ltile b{display:block;font-size:30px}.ltile span{font-size:12px}
+.lprn{margin-bottom:10px}
+.llast{display:flex;flex-direction:column;align-items:center;gap:10px}.llast img{max-width:100%;max-height:36vh;border-radius:10px;cursor:pointer}.llast .btn{width:100%}
+.lthumbs{display:flex;gap:6px;margin-top:10px}.lthumbs img{flex:1 1 0;min-width:0;height:90px;object-fit:contain;cursor:pointer}
+.lacts{display:flex;gap:6px;margin-top:10px}.lacts .btn{flex:1 1 0;min-width:0;padding:0 6px}
+#vernew{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:80;max-width:520px;margin:auto;min-height:52px;border:0;border-radius:16px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff3d9a,#7c5cff);box-shadow:0 10px 30px rgba(0,0,0,.5);cursor:pointer}
 .savebar{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;margin-top:14px}
 .savebar .btn.ghost{background:#3a2a6e;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .savebar .row{flex-wrap:nowrap;gap:10px}.savebar .btn{min-height:50px;padding:0 18px}.savebar #f_save{flex:1}
@@ -2344,11 +2351,12 @@ function openLightbox(evId,list,start,noDl,noSheet,onDel,onPrn,bars){
       '<div class="pic"><img data-id="'+p.imageId+'" src="'+thumbUrl(p.imageId,1600)+'" alt="">'+(list.length>1?'<button class="nv l" id="lprev" aria-label="Anterior">‹</button><button class="nv r" id="lnext" aria-label="Siguiente">›</button>':'')+'</div>'+
       '<div class="row" style="justify-content:center;flex:none">'+(noDl?'':'<div class="dlpair">'+(sv||'<a class="btn" href="'+dlUrl(p.imageId)+'" target="_top">⬇︎ Descargar foto</a>')+
       (p.videoId?(saveBtnHtml(p.videoId,'Descargar video','ghost')||'<a class="btn ghost" href="'+dlUrl(p.videoId)+'" target="_top">⬇︎ Descargar video</a>'):'')+'</div>'+
-      '')+((!noDl&&p.sheetId&&!noSheet)||onPrn||onDel?'<div class="dlpair">':'')+(!noDl&&p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+
+      '')+((!noDl&&p.sheetId&&!noSheet)||onPrn?'<div class="dlpair">':'')+(!noDl&&p.sheetId&&!noSheet?'<a class="btn ghost" href="'+dlUrl(p.sheetId)+'" target="_top">🖨 Hoja</a>':'')+
       (onPrn?'<button class="btn" id="lbprn">🖨 Imprimir</button>':'')+
-      (onDel?'<button class="btn ghost" id="lbdel">🗑️ Eliminar</button>':'')+((!noDl&&p.sheetId&&!noSheet)||onPrn||onDel?'</div>':'')+'</div>'+(bars?bars.bottom:'')+
+      ((!noDl&&p.sheetId&&!noSheet)||onPrn?'</div>':'')+'</div>'+(bars?bars.bottom:'')+
       /* volver es una flecha chica arriba a la izquierda */
-      '<button id="lbx" aria-label="Volver a la galería" style="position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:30;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff1a;color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer">←</button>';
+      '<button id="lbx" aria-label="Volver a la galería" style="position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:30;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff1a;color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer">←</button>'+
+      (onDel?'<button id="lbdel" aria-label="Eliminar foto" title="Eliminar foto" style="position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:30;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff1a;color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer">🗑️</button>':'');
     d.querySelector('#lbx').onclick=close;
     var pr=d.querySelector('#lbprn');if(pr)pr.onclick=function(){onPrn(p)};
     var dl=d.querySelector('#lbdel');if(dl)dl.onclick=function(){close();onDel(p)};
@@ -2654,6 +2662,7 @@ function renderAdmin(){
     /* barra de menu: queda fija arriba; en las otras pantallas la flecha para volver va adentro */
     '<nav class="menubar">'+(back?'<button type="button" id="a_back" aria-label="Volver" title="Volver">←</button>':'')+'<div class="tab'+(A.tab==='events'?' on':'')+'" data-tab="events">🏠 Eventos</div><div class="tab'+(A.tab==='settings'?' on':'')+'" data-tab="settings">⚙️ Ajustes</div><div class="tab'+(A.sync?' spin':'')+'" id="a_reload" role="button" aria-label="Actualizar" title="Actualizar"><span>⟳</span></div></nav>';
   if(A.tab==='events')h+=viewEvents();
+  else if(A.tab==='live')h+=viewLive();
   else if(A.tab==='form')h+=viewForm();
   else h+=viewSettings();
   $app.innerHTML=h+'</div>';
@@ -2666,7 +2675,8 @@ function viewEvents(){
   var now=Date.now(),grp={live:[],fut:[],past:[]};
   A.events.forEach(function(e){
     var s=e.date?new Date(e.date).getTime():NaN,en=e.end?new Date(e.end).getTime():(isNaN(s)?NaN:s+24*3600*1000);
-    if(isNaN(s)||s>now)grp.fut.push(e);else if(en>=now)grp.live.push(e);else grp.past.push(e);
+    var live=!isNaN(s)&&s<=now&&en>=now;Object.defineProperty(e,'_live',{value:live,writable:true,configurable:true,enumerable:false});
+    if(live)grp.live.push(e);else if(isNaN(s)||s>now)grp.fut.push(e);else grp.past.push(e);
   });
   var tm=function(e){return e.date?new Date(e.date).getTime():9e15};
   grp.fut.sort(function(a,b){return tm(a)-tm(b)});grp.past.sort(function(a,b){return tm(b)-tm(a)});
@@ -2674,11 +2684,13 @@ function viewEvents(){
   var ET=[['live','🔴 Vivo ('+grp.live.length+')'],['fut','📅 Futuros ('+grp.fut.length+')'],['past','✅ Pasados ('+grp.past.length+')']];
   var card=function(e){
     return '<div class="card"><h3>'+esc(e.name)+'</h3><p class="muted">'+esc(fmtDate(e.date))+(e.place?' · '+esc(e.place):'')+'</p>'+
+      (e._live?'<button class="btn sm livebtn" data-act="live" data-id="'+e.id+'">📊 Panel en vivo</button>':'')+
       '<div class="evbtns">'+
       '<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>'+
       '<button class="btn sm ghost" data-act="edit" data-id="'+e.id+'">✏️ Editar</button>'+
       '<button class="btn sm ghost" type="button" data-more="'+e.id+'" aria-label="Más opciones" aria-expanded="false" style="flex:0 0 52px;font-size:22px">⋯</button></div>'+
       '<div class="moremenu" id="more_'+e.id+'">'+
+      (e._live?'':'<button class="btn sm ghost" data-act="live" data-id="'+e.id+'">📊 Panel</button>')+
       '<button class="btn sm ghost" data-act="gal" data-id="'+e.id+'">🖼️ Galería</button>'+
       '<button class="btn sm ghost" data-act="dup" data-id="'+e.id+'">⧉ Duplicar</button>'+
       '<button class="btn sm danger" data-act="del" data-id="'+e.id+'">🗑 Eliminar</button></div></div>';
@@ -3214,10 +3226,57 @@ function viewSettings(){
     paneOpen('s','ipad')+'<div class="card"><h3>Cómo usarlo en el iPad</h3><p class="muted">1) Abrí la cabina desde “Abrir cabina iPad”. 2) Safari → Compartir → Agregar a pantalla de inicio. 3) Ajustes del iPad → Accesibilidad → Acceso guiado, para que los invitados no salgan de la app. Para salir de la cabina: tocá 5 veces el logo.</p>'+
     '<p class="muted">Link del panel: '+esc(s.base)+'</p></div></div>';
 }
+/* panel del evento en vivo: lo que hace falta mirar y tocar durante la fiesta */
+function viewLive(){return '<h2 style="margin:0 0 12px">'+esc(A.editing.name||'')+'</h2><div id="live">'+liveHtml()+'</div>'}
+function liveHtml(){
+  var L=A.live,S=L.sum,l=L.list;
+  var tile=function(n,t){return '<div class="card ltile"><b>'+n+'</b><span class="muted">'+t+'</span></div>'};
+  var h='<div class="ltiles">'+tile(l?l.length:'…','Fotos')+tile(S&&S.prints!==undefined?S.prints:'…','Hojas impresas')+tile(Q.n||0,'Sin subir')+'</div>';
+  h+='<div class="card lprn">'+(pcHas()?(L.prn===undefined?'🖨 Buscando la impresora…':L.prn?'✅ Impresora lista'+(L.prn===true?'':': '+esc(L.prn)):'⚠️ No encuentro el programa de impresión. Abrí la app con <b>OMG Cabina.exe</b>.'):'🖨 El estado de la impresora se ve en la compu del photobooth.')+'</div>'+(pcHas()?prnErrHtml():'');
+  if(L.err&&!l)h+='<div class="err">'+esc(L.err)+'</div>';
+  if(l&&!l.length)h+='<div class="card"><p class="muted">Todavía no hay fotos.</p></div>';
+  if(l&&l.length)h+='<div class="card"><div class="llast"><img id="llastimg" src="'+thumbUrl(l[0].imageId,800)+'" alt="Última foto"><button class="btn" type="button" id="lrep">🖨 Reimprimir última</button></div>'+
+    (l.length>1?'<div class="lthumbs">'+l.slice(1,5).map(function(p,i){return '<img data-li="'+(i+1)+'" src="'+thumbUrl(p.imageId,400)+'" alt="">'}).join('')+'</div>':'')+'</div>';
+  return h+'<div class="lacts"><a class="btn sm" href="'+linkFor('kiosk',A.editing.id)+'" data-kiosk="'+A.editing.id+'" target="_top">📱 Cabina</a><button class="btn sm ghost" type="button" id="lqr">📱 QR</button><button class="btn sm ghost" type="button" id="lgal">🖼️ Galería</button></div>';
+}
+function livePaint(){var b=$('#live');if(!b||A.tab!=='live')return;var h=liveHtml();if(h===A.live.html&&b.getAttribute('data-ok'))return;A.live.html=h;b.setAttribute('data-ok','1');b.innerHTML=h;liveBind()}
+function liveOpen(i){
+  var L=A.live;A.gallery={id:L.id,list:L.list};
+  openLightbox(L.id,L.list,i,false,false,function(x){galDelete([x.id]);L.list=L.list.filter(function(p){return p.id!==x.id});setTimeout(function(){liveLoad(true)},2500)},function(x){galPrint([x])});
+}
+function liveBind(){
+  var L=A.live,a=$('#llastimg');if(a)a.onclick=function(){liveOpen(0)};
+  $$('#live [data-li]').forEach(function(im){im.onclick=function(){liveOpen(+im.getAttribute('data-li'))}});
+  var r=$('#lrep');if(r)r.onclick=function(){if(!confirm('¿Reimprimir la última foto?'))return;A.gallery={id:L.id,list:L.list};A.galCop=1;galPrint([L.list[0]])};
+  var q=$('#lqr');if(q)q.onclick=function(){adminAct('qr',L.id)};
+  var g=$('#lgal');if(g)g.onclick=function(){adminAct('gal',A.editing.id)};
+}
+function liveLoad(full){
+  var L=A.live;if(!L||A.tab!=='live')return;
+  var mine=function(){return A.live===L&&A.tab==='live'};
+  api('listPhotos',A.token,L.id).then(function(l){if(!mine())return;L.list=l;L.err='';livePaint()}).catch(function(e){if(!mine())return;L.err=e.message;livePaint()});
+  if(full||Date.now()-(L.sumAt||0)>55000){L.sumAt=Date.now();api('getEventSummary',A.token,L.id,false).then(function(r){if(!mine())return;L.sum=r;livePaint()}).catch(function(){})}
+  if(pcHas())pcCheck(8000).then(function(ok){if(!mine())return;L.prn=ok?(mainPrn()||PC.def||true):false;livePaint()});
+  qop('q','all').then(function(a){if(!mine())return;Q.n=a.length;livePaint()}).catch(function(){});
+}
+setInterval(function(){if(A.tab==='live'&&$('#live')&&!document.hidden&&!document.querySelector('.lbx'))liveLoad()},20000);
+/* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
+var BUILD='0f37bff42212';
+function verCheck(){
+  if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
+  fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
+    var m=/var BUILD='([0-9a-f]{8,})'/.exec(t);if(!m||m[1]===BUILD||$('#vernew'))return;
+    var d=document.createElement('button');d.id='vernew';d.type='button';d.textContent='✨ Hay una versión nueva · Actualizar';
+    d.onclick=function(){if(A.tab==='form'&&A.touched&&!confirm('Tenés cambios sin guardar. ¿Actualizar igual?'))return;d.textContent='Actualizando…';
+      var go=function(){location.reload()};fetch(location.href,{cache:'reload'}).then(go,go)};
+    document.body.appendChild(d);
+  }).catch(function(){});
+}
+if(BOOT.v==='home'){setTimeout(verCheck,5000);setInterval(verCheck,120000);document.addEventListener('visibilitychange',verCheck)}
 function bindAdmin(){
   $$('.tab[data-tab]').forEach(function(t){t.onclick=function(){A.tab=t.getAttribute('data-tab');if(A.tab==='ai')TABST.s='ej';else if(A.tab==='settings')TABST.s='openai';renderAdmin()}});
   var bk=$('#a_back');if(bk)bk.onclick=function(){if(A.tab==='form'&&A.touched&&!confirm('¿Salir sin guardar los cambios?'))return;A.tab='events';renderAdmin()};
-  var rl=$('#a_reload');if(rl)rl.onclick=function(){if(A.tab==='events')admRefresh();else goTop(BOOT.base)};
+  var rl=$('#a_reload');if(rl)rl.onclick=function(){if(A.tab==='events')admRefresh();else if(A.tab==='live')liveLoad(true);else goTop(BOOT.base)};
   $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;if(g==='f'){if(k==='foto'&&A.acc&&A.acc.cam){if(A.camPrevFn&&A.camSel&&A.camSel.id)A.camPrevFn(A.camSel.id)}else camPrevStop()}
     $$('.stab[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x===t)});
     $$('.pane[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')===k)});if(g==='f')formLazy()}});
@@ -3259,6 +3318,7 @@ function adminAct(act,id,btn){
     d.querySelector('#cl').onclick=function(){d.remove()};
     d.querySelector('#cp').onclick=function(){try{navigator.clipboard.writeText(url);toast('Link copiado')}catch(e){toast('Copialo a mano')}};
   }else if(act==='gal'){A.keepTab='gal';adminAct('edit',id)}
+  else if(act==='live'){A.editing=ev;A.live={id:ev.cabinOf||ev.id,list:null,sum:null};A.tab='live';renderAdmin();window.scrollTo(0,0);liveLoad(true)}
 }
 function bindForm(){
   if(A.editing&&A.editing.id)evStylesLoad();
