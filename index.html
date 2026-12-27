@@ -63,7 +63,7 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 .subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}
 .stab{padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.08);cursor:pointer;font-weight:700;font-size:15px;user-select:none}
 .stab.on{background:linear-gradient(135deg,#ff3d9a,#8b5cf6)}
-#newev{flex:none;width:52px;height:52px;border-radius:50%;padding:0;font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center}
+#newev{flex:none;width:52px;height:52px;min-height:52px;border-radius:50%;padding:0;font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center}
 .subtabs{display:flex!important;flex-wrap:nowrap!important;gap:6px}
 .subtabs .stab{flex:1 1 auto;min-width:0;text-align:center;white-space:nowrap;padding:10px 4px;font-size:clamp(12px,3.5vw,15px)}
 @media(max-width:700px){
@@ -2801,7 +2801,7 @@ document.addEventListener('click',function(ev){
   ev.preventDefault();
   var d=document.createElement('div');d.className='calbg';
   var names=[e.cab1Name||'Cabina 1'].concat(e.cabins.map(function(c){return c.name}));
-  d.innerHTML='<div class="cal" style="text-align:center"><h3 style="margin-top:0">¿Qué cabina es este equipo?</h3>'+names.map(function(n,i){return '<a class="btn" style="display:block;margin-bottom:8px" href="'+cabUrl(e,i+1)+'" target="_top">'+esc(n)+'</a>'}).join('')+'<button type="button">Cancelar</button></div>';
+  d.innerHTML='<div class="cal" style="text-align:center"><h3 style="margin-top:0">¿Qué cabina es este equipo?</h3>'+names.map(function(n,i){return '<a class="btn" style="width:100%;margin-bottom:10px" href="'+cabUrl(e,i+1)+'" target="_top">'+esc(n)+'</a>'}).join('')+'<button type="button" class="btn ghost" style="width:100%">Cancelar</button></div>';
   d.onclick=function(x){if(x.target===d||x.target.tagName==='BUTTON')d.remove()};
   document.body.appendChild(d);
 });
@@ -3476,7 +3476,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='68b023319c87';
+var BUILD='2c72db190773';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
