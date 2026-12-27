@@ -62,6 +62,9 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 .subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}
 .stab{padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.08);cursor:pointer;font-weight:700;font-size:15px;user-select:none}
 .stab.on{background:linear-gradient(135deg,#ff3d9a,#8b5cf6)}
+#newev{flex:none;width:52px;height:52px;border-radius:50%;padding:0;font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center}
+.evtabs .subtabs{display:flex;flex-wrap:nowrap;gap:6px}
+.evtabs .stab{flex:1 1 auto;text-align:center;white-space:nowrap;padding:10px 4px;font-size:clamp(12px,3.6vw,15px)}
 .prbox textarea{width:100%;min-height:220px;font-size:13px;line-height:1.4;font-family:ui-monospace,Menlo,monospace}
 .camlay{display:flex;gap:20px;align-items:flex-start;flex-direction:row-reverse;margin-top:6px}
 .camlay .camctl{flex:1;min-width:0}
@@ -2650,9 +2653,9 @@ function renderAdmin(){
   bindAdmin();
 }
 function viewEvents(){
-  var h='<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Tus eventos</h2><div class="row">'+(pcHas()?'<button class="btn ghost" type="button" id="closeapp">✕ Cerrar programa</button>':'')+'<button class="btn" id="newev">＋ Nuevo evento</button></div></div>';
+  var h='<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;margin-bottom:12px"><h2 style="margin:0">Tus eventos</h2><div class="row" style="flex-wrap:nowrap;align-items:center">'+(pcHas()?'<button class="btn ghost sm" type="button" id="closeapp">✕ Cerrar programa</button>':'')+'<button class="btn" id="newev" aria-label="Nuevo evento" title="Nuevo evento">＋</button></div></div>';
   if(A.settings&&!A.settings.hasKey)h+='<div class="err">Falta cargar la clave de OpenAI. Andá a <b>Ajustes</b> para activarla.</div>';
-  if(!A.events.length)h+='<div class="card"><p>Todavía no creaste ningún evento. Tocá “Nuevo evento” para empezar.</p></div>';
+  if(!A.events.length)h+='<div class="card"><p>Todavía no creaste ningún evento. Tocá el botón ＋ para empezar.</p></div>';
   var now=Date.now(),grp={live:[],fut:[],past:[]};
   A.events.forEach(function(e){
     var s=e.date?new Date(e.date).getTime():NaN,en=e.end?new Date(e.end).getTime():(isNaN(s)?NaN:s+24*3600*1000);
@@ -2674,7 +2677,7 @@ function viewEvents(){
       '<button class="btn sm danger" data-act="del" data-id="'+e.id+'">🗑 Eliminar</button></div></div>';
   };
   if(A.events.length){
-    h+=subTabs('e',ET);
+    h+='<div class="evtabs">'+subTabs('e',ET)+'</div>';
     [['live','No hay eventos en vivo ahora.'],['fut','No hay eventos futuros.'],['past','Todavía no hay eventos pasados.']].forEach(function(k){
       var l=grp[k[0]];
       h+=paneOpen('e',k[0])+(l.length?'<div class="grid g2">'+l.map(card).join('')+'</div>':'<div class="card"><p class="muted">'+k[1]+'</p></div>')+'</div>';
