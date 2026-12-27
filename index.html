@@ -97,6 +97,11 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 .pane{display:none}
 .pane.on{display:block}
 input.pinfield{width:100%;text-align:center;font-size:30px;letter-spacing:10px;caret-color:transparent}
+.pindots{display:flex;justify-content:center;gap:18px;padding:14px 0 6px}.pindots i{width:16px;height:16px;border-radius:50%;border:2px solid #ffffff80;transition:background .12s,transform .12s}.pindots i.on{background:#ff3d9a;border-color:#ff3d9a;transform:scale(1.12)}
+.pindots.busy i{animation:pdb .7s ease-in-out infinite alternate}.pindots.busy i:nth-child(2){animation-delay:.12s}.pindots.busy i:nth-child(3){animation-delay:.24s}.pindots.busy i:nth-child(4){animation-delay:.36s}@keyframes pdb{to{opacity:.35;transform:scale(.8)}}
+.pindots.bad{animation:pbad .4s}@keyframes pbad{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+input.pinfield.pinhide{position:absolute!important;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+.pinlong{background:none;border:0;color:inherit;opacity:.75;text-decoration:underline;font:inherit;font-size:14px;padding:10px;cursor:pointer}
 .pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
 .pinpad button{height:clamp(50px,8.5vh,68px);border:1px solid rgba(255,255,255,.18);border-radius:18px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:26px;font-weight:700;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .pinpad button:active{background:linear-gradient(135deg,#ff3d9a,#8b5cf6);transform:scale(.96)}
@@ -211,7 +216,12 @@ details.more{margin-top:8px}details.more>summary{display:none}
 .albbar{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#15151f}
 .albov iframe{flex:1;border:0;width:100%}
 .kres{height:100vh;height:100dvh;box-sizing:border-box;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 16px 58px}
-.kres>h2{margin:0;flex:none}
+.kres>h2{margin:0;flex:none;text-align:center;text-wrap:balance}
+.ktit{flex:none;text-align:center}.ktit h2{margin:0;font-size:clamp(32px,8.6vw,54px);line-height:1.1;font-weight:800;background:linear-gradient(90deg,#ff5fae,#b18bff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}.ktit p{margin:4px 0 0;font-size:clamp(18px,4.8vw,26px);font-weight:600;opacity:1}
+.kcola .kart img.final{box-shadow:none}.kcola .kqr{width:min(78vw,300px)}.kcola .kqr p{font-size:18px;opacity:1;text-wrap:balance}.kcola .kside{gap:18px}
+.kcola .kart{min-height:96px}.kcola .kqr .qr{box-sizing:border-box;width:min(58vw,34vh,300px);height:auto;aspect-ratio:1;margin:0 auto}.kcola .kqr .qr svg,.kcola .kqr .qr img{display:block;width:100%;height:100%}
+@media(orientation:landscape){.kcola .kart{min-height:0}.kcola .kqr .qr{width:min(300px,44vh)}}
+@media(max-height:680px) and (orientation:portrait){.kcola{gap:8px}.kcola .kmain{gap:10px}.kcola .kside{gap:8px}.kcola .btn.big{min-height:58px;font-size:20px;margin-top:8px!important}}
 .kmain{flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:16px}
 .kart{flex:1 1 0;min-height:240px;width:100%;position:relative}
 .kart>canvas.draw,.kart>img.final,.kart>video{position:absolute;inset:0;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:18px}
@@ -1264,15 +1274,36 @@ function ensureDevice(next){
   api('checkDevice',getDk()).then(function(ok){if(ok)return;setDk('');B.gated=true;pbStopCam();clearTimeout(B.idle);clearInterval(B.tick);var pb=$('#pinbox');if(pb)pb.remove();deviceGate(function(){B.gated=false;next()})}).catch(function(){});
 }
 /* teclado numérico propio: el campo es de solo lectura para que no salga el del celular */
-function pinPad(inp,go){
+/* PIN de 4 numeros: al marcar el cuarto entra solo. btn es el boton de confirmar, que queda solo para un PIN viejo mas largo */
+var PIN_LONG=(function(){try{return localStorage.getItem('omg_pinlong')==='1'}catch(e){return false}})();
+function pinPad(inp,go,btn){
   inp.readOnly=true;inp.setAttribute('inputmode','none');inp.classList.add('pinfield');inp.setAttribute('aria-label','PIN');
-  var pad=document.createElement('div');pad.className='pinpad';
+  var busy=false,dots=document.createElement('div'),pad=document.createElement('div');dots.className='pindots';pad.className='pinpad';
+  dots.innerHTML='<i></i><i></i><i></i><i></i>';
   pad.innerHTML=['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(function(k){return '<button type="button" data-k="'+k+'"'+(k==='C'||k==='⌫'?' class="aux" aria-label="'+(k==='C'?'Borrar todo':'Borrar')+'"':'')+'>'+k+'</button>'}).join('');
-  function press(k){inp.value=k==='C'?'':k==='⌫'?inp.value.slice(0,-1):(inp.value+k).slice(0,8);inp.dispatchEvent(new Event('input'))}
+  function sync(){
+    dots.style.display=PIN_LONG?'none':'';inp.classList.toggle('pinhide',!PIN_LONG);if(btn)btn.style.display=PIN_LONG?'':'none';
+    Array.prototype.forEach.call(dots.children,function(d,i){d.className=i<inp.value.length?'on':''});dots.classList.toggle('busy',busy);
+  }
+  function send(){if(busy||!inp.value||(!PIN_LONG&&inp.value.length<4))return;if(!PIN_LONG){busy=true;sync()}go()}
+  function press(k){
+    if(busy)return;
+    inp.value=k==='C'?'':k==='⌫'?inp.value.slice(0,-1):(inp.value+k).slice(0,PIN_LONG?8:4);inp.dispatchEvent(new Event('input'));sync();
+    if(!PIN_LONG&&/^[0-9]$/.test(k)&&inp.value.length===4)send();
+  }
   pad.addEventListener('pointerdown',function(e){e.preventDefault()});
   pad.addEventListener('click',function(e){var b=e.target.closest('button');if(b)press(b.getAttribute('data-k'))});
-  inp.addEventListener('keydown',function(e){if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('⌫');else if(e.key==='Enter'&&go)go();else return;e.preventDefault()});
-  inp.parentNode.insertBefore(pad,inp.nextSibling);inp.focus();
+  inp.addEventListener('keydown',function(e){if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('⌫');else if(e.key==='Enter')send();else return;e.preventDefault()});
+  inp.parentNode.insertBefore(dots,inp.nextSibling);inp.parentNode.insertBefore(pad,dots.nextSibling);inp.focus();sync();
+  /* PIN rechazado: se vacia y tiembla. Si el PIN guardado es de los viejos (5 a 8 numeros) se puede escribir completo */
+  return {fail:function(m){
+    busy=false;inp.value='';sync();dots.classList.remove('bad');void dots.offsetWidth;dots.classList.add('bad');inp.focus();
+    if(/PIN incorrecto/i.test(m||'')&&!PIN_LONG&&!pad.parentNode.querySelector('.pinlong')){
+      var l=document.createElement('button');l.type='button';l.className='pinlong';l.textContent='Mi PIN tiene más de 4 números';
+      l.onclick=function(){PIN_LONG=true;try{localStorage.setItem('omg_pinlong','1')}catch(e){}l.remove();sync();inp.focus()};
+      pad.parentNode.insertBefore(l,pad.nextSibling);
+    }
+  }};
 }
 function deviceGate(next){
   var bar=$('.kbar');if(bar)bar.style.display='none';
@@ -1286,9 +1317,9 @@ function deviceGate(next){
     e.preventDefault();if(!inp.value||ok.disabled)return;ok.disabled=true;err.textContent='Verificando…';
     api('adminLogin',inp.value).then(function(t){return api('authDevice',t)}).then(function(k){
       setDk(k);if(bar)bar.style.display='';$app.innerHTML='<div class="center"><div class="spinner"></div><p>Cargando…</p></div>';next();qFlush();
-    }).catch(function(x){ok.disabled=false;inp.value='';err.textContent=x.message;inp.focus()});
+    }).catch(function(x){ok.disabled=false;err.textContent=x.message;pp.fail(x.message)});
   };
-  pinPad(inp,function(){f.requestSubmit()});
+  var pp=pinPad(inp,function(){f.requestSubmit()},ok);
 }
 function loadBooth(){
   var shown=null,net=api('getEvent',BOOT.ev),netDone=false;
@@ -1536,8 +1567,8 @@ function renderBooth(){
   }else if(B.step==='working'){
     h='<div class="center"><div class="spinner"></div><h2>Estamos preparando tu '+(isRaw()?'foto':'dibujo')+'</h2><div class="phrase" id="phrase"></div></div>';
   }else if(B.step==='cola'){
-    h='<div class="kres"><h2>'+(qrOn()?'📲 Escaneá y mirá cómo te dibujamos':'🎨 ¡Tu dibujo está en camino!')+'</h2><div class="kmain"><div class="kart"><img class="final" src="'+B.selfie+'" alt="Tu foto"></div><div class="kside">'+
-      (qrOn()?kQr('El dibujo aparece solo en tu celular'):'<p style="font-size:20px;text-align:center">Lo vas a encontrar en la galería del evento.</p>')+
+    h='<div class="kres kcola"><div class="ktit"><h2>'+(qrOn()?'¡Escaneá el QR!':'¡Ya te estamos dibujando!')+'</h2><p>'+(qrOn()?'y mirá cómo te dibujamos ✨':'Tu dibujo está en camino ✨')+'</p></div><div class="kmain"><div class="kart"><img class="final" src="'+B.selfie+'" alt="Tu foto"></div><div class="kside">'+
+      (qrOn()?kQr('Tu dibujo aparece en tu celular 📲'):'<p style="font-size:20px;text-align:center">Lo vas a encontrar en la galería del evento.</p>')+
       '<div class="kctl"><div class="pbprog" style="width:100%"><i id="colabar"></i></div><button class="btn big" id="again" style="width:100%;margin-top:12px">📸 Siguiente foto</button></div></div></div></div>';
   }else if(B.step==='playing'){
     if(B.mode==='kiosk'&&!qrOn())h='<div class="kres"><h2>✏️ Dibujando…</h2><div class="kmain"><div class="kart"><canvas class="draw" id="cv"></canvas></div></div></div>';
@@ -1611,9 +1642,9 @@ function askPin(onOk,onStay){
   d.querySelector('form').onsubmit=function(e){
     e.preventDefault();if(!inp.value||ok.disabled)return;
     clearTimeout(tm);ok.disabled=true;err.textContent='Verificando…';
-    api('adminLogin',inp.value).then(function(t){if(closed)return;close();onOk(t)}).catch(function(x){if(closed)return;ok.disabled=false;inp.value='';err.textContent=x.message;inp.focus();arm()});
+    api('adminLogin',inp.value).then(function(t){if(closed)return;close();onOk(t)}).catch(function(x){if(closed)return;ok.disabled=false;err.textContent=x.message;pp.fail(x.message);arm()});
   };
-  arm();pinPad(inp,function(){d.querySelector('form').requestSubmit()});
+  arm();var pp=pinPad(inp,function(){d.querySelector('form').requestSubmit()},ok);
 }
 function noCancel(){return B.mode==='kiosk'&&kDirect()}
 /* Cancelar: en la cabina vuelve al evento (con PIN); en el celular del invitado (o si hay dos modos para elegir) vuelve al inicio */
@@ -2671,7 +2702,7 @@ function bootAdmin(){
   if(A.token){$app.innerHTML='<div class="center"><div class="spinner"></div><p>Cargando…</p></div>';admEnter().catch(function(){A.token=null;renderLogin()})}
   else renderLogin();
 }
-function renderLogin(msg){
+function renderLogin(msg,bad){
   $app.innerHTML='<div class="center"><div class="brand" style="margin-bottom:20px">'+brandHtml(null)+'</div><h2>Panel de administración</h2>'+
     '<div style="width:min(92vw,340px)"><input type="password" id="pin" placeholder="PIN">'+
     (msg?'<div class="err">'+esc(msg)+'</div>':'')+
@@ -2680,9 +2711,9 @@ function renderLogin(msg){
   function go(){
     var b=$('#login');b.disabled=true;b.textContent='Entrando…';
     api('adminLogin',pin.value).then(function(t){A.token=t;try{sessionStorage.setItem('omg_t',t)}catch(e){}
-      return admEnter()}).catch(function(e){renderLogin(e.message)});
+      return admEnter()}).catch(function(e){renderLogin(e.message,true)});
   }
-  $('#login').onclick=go;pinPad(pin,go);
+  $('#login').onclick=go;var pp=pinPad(pin,go,$('#login'));if(bad)pp.fail(msg);
 }
 function p2(n){return (n<10?'0':'')+n}
 function dmy(d){return p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()}
@@ -3418,7 +3449,7 @@ function viewSettings(){
     '<div class="row" style="margin-top:12px"><button class="btn" id="s_save">Guardar</button><button class="btn ghost" id="s_test">Probar la clave</button></div></div></div>'+
     paneOpen('s','marca')+'<div class="card"><h3>Logo (opcional)</h3><p class="muted">Aparece en la cabina y en la página de descarga. Si no subís uno se usa “OMG Photobooth”.</p>'+
     '<input type="file" id="s_logo" accept="image/*"> '+(s.hasLogo?'<span class="muted">Ya hay un logo cargado</span>':'')+'</div>'+
-    '<div class="card" style="margin-top:14px"><h3>Cambiar PIN</h3><input type="password" id="s_pin" inputmode="numeric" placeholder="Nuevo PIN (4 a 8 números)"><div class="row" style="margin-top:10px"><button class="btn ghost" id="s_pinsave">Cambiar PIN</button></div></div></div>'+
+    '<div class="card" style="margin-top:14px"><h3>Cambiar PIN</h3><input type="password" id="s_pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Nuevo PIN (4 números)"><p class="muted" style="margin:8px 0 0;font-size:13px">Al cambiarlo hay que volver a poner el PIN en cada tablet o compu que se use como cabina.</p><div class="row" style="margin-top:10px"><button class="btn ghost" id="s_pinsave">Cambiar PIN</button></div></div></div>'+
     paneOpen('s','ipad')+'<div class="card"><h3>Cómo usarlo en el iPad</h3><p class="muted">1) Abrí la cabina desde “Abrir cabina iPad”. 2) Safari → Compartir → Agregar a pantalla de inicio. 3) Ajustes del iPad → Accesibilidad → Acceso guiado, para que los invitados no salgan de la app. Para salir de la cabina: tocá 5 veces el logo.</p>'+
     '<p class="muted">Link del panel: '+esc(s.base)+'</p></div></div>';
 }
@@ -3481,7 +3512,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='fa0c15e5b246';
+var BUILD='1030b4c7c3cf';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
@@ -3868,7 +3899,7 @@ function bindSettings(){
     }).catch(function(e){b.disabled=false;o.textContent='';toast(e.message)});
   };
   $('#s_test').onclick=function(){api('probarOpenAI',A.token).then(function(m){toast(m)}).catch(function(e){toast(e.message)})};
-  $('#s_pinsave').onclick=function(){var v=$('#s_pin').value;api('saveSettings',A.token,{newPin:v}).then(function(){toast('PIN cambiado ✔︎');$('#s_pin').value=''}).catch(function(e){toast(e.message)})};
+  $('#s_pinsave').onclick=function(){var v=$('#s_pin').value.trim();if(!/^\d{4}$/.test(v)){toast('El PIN tiene que ser de 4 números');return}api('saveSettings',A.token,{newPin:v}).then(function(){PIN_LONG=false;try{localStorage.removeItem('omg_pinlong')}catch(e){}toast('PIN cambiado ✔︎');$('#s_pin').value=''}).catch(function(e){toast(e.message)})};
   $('#s_logo').onchange=function(){var f=$('#s_logo').files[0];if(!f)return;
     downscale(f,500,'image/png').then(logoClean).then(function(d){return api('saveLogo',A.token,d)}).then(function(){return api('getSettings',A.token)}).then(function(s){authorizeHere(A.token);A.settings=s;toast('Logo guardado ✔︎');renderAdmin()}).catch(function(e){toast(e.message)})};
 }
