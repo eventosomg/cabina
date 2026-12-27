@@ -53,6 +53,8 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 .brand .dot{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#ff3d9a,#7c5cff);display:grid;place-items:center;font-size:20px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
+#a_back{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top));z-index:40;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff33;background:#2a1a4ee6;color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer}
+#a_reload span{display:inline-block;font-size:19px;line-height:1}#a_reload.spin span{animation:aspin .9s linear infinite}@keyframes aspin{to{transform:rotate(360deg)}}
 .subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}
 .stab{padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.08);cursor:pointer;font-weight:700;font-size:15px;user-select:none}
 .stab.on{background:linear-gradient(135deg,#ff3d9a,#8b5cf6)}
@@ -2442,7 +2444,7 @@ function openBackEvent(){
 /* el panel muestra al instante lo ultimo que se vio (siempre despues del PIN) y se actualiza por detras */
 function admSave(){if(!A.settings)return;var o={};A.events.forEach(function(e){if(e.slug)o[e.slug]=e.id});slugSet(o);try{qop('kv','put','adm',JSON.parse(JSON.stringify({events:A.events,settings:A.settings}))).catch(function(){})}catch(e){}}
 function canon(v){if(Array.isArray(v))return '['+v.map(canon).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().filter(function(k){return v[k]!==undefined}).map(function(k){return k+':'+canon(v[k])}).join(',')+'}';return JSON.stringify(v)}
-function admSync(on){A.sync=on;var x=$('#a_reload');if(x)x.textContent=on?'⟳ Actualizando…':'⟳ Actualizar'}
+function admSync(on){A.sync=on;var x=$('#a_reload');if(x)x.classList.toggle('spin',!!on)}
 function admFetch(){
   var rev=EVM.rev,t=A.token;
   return Promise.all([api('listEvents',t),api('getSettings',t)]).then(function(r){
@@ -2633,8 +2635,9 @@ function camPrevStop(){if(A.camStream){A.camStream.getTracks().forEach(function(
 function renderAdmin(){
   if(A.tab!=='form')camPrevStop();
   A.touched=false;admSave();
-  var h='<div class="wrap"><div class="top"><div class="brand">'+brandHtml(null)+'<span class="muted" style="font-weight:400">Cabina IA</span></div>'+
-    '<div class="tabs"><div class="tab'+(A.tab==='events'?' on':'')+'" data-tab="events">🏠 Eventos</div><div class="tab'+(A.tab==='settings'?' on':'')+'" data-tab="settings">Ajustes</div><div class="tab" id="a_reload">'+(A.sync?'⟳ Actualizando…':'⟳ Actualizar')+'</div></div></div>';
+  var back=A.tab!=='events';
+  var h='<div class="wrap">'+(back?'<button type="button" id="a_back" aria-label="Volver" title="Volver">←</button>':'')+'<div class="top"><div class="brand"'+(back?' style="margin-left:40px"':'')+'>'+brandHtml(null)+'<span class="muted" style="font-weight:400">Cabina IA</span></div>'+
+    '<div class="tabs"><div class="tab'+(A.tab==='events'?' on':'')+'" data-tab="events">🏠 Eventos</div><div class="tab'+(A.tab==='settings'?' on':'')+'" data-tab="settings">Ajustes</div><div class="tab'+(A.sync?' spin':'')+'" id="a_reload" role="button" aria-label="Actualizar" title="Actualizar"><span>⟳</span></div></div></div>';
   if(A.tab==='events')h+=viewEvents();
   else if(A.tab==='form')h+=viewForm();
   else h+=viewSettings();
@@ -3198,6 +3201,7 @@ function viewSettings(){
 }
 function bindAdmin(){
   $$('.tab[data-tab]').forEach(function(t){t.onclick=function(){A.tab=t.getAttribute('data-tab');if(A.tab==='ai')TABST.s='ej';else if(A.tab==='settings')TABST.s='openai';renderAdmin()}});
+  var bk=$('#a_back');if(bk)bk.onclick=function(){if(A.tab==='form'&&A.touched&&!confirm('¿Salir sin guardar los cambios?'))return;A.tab='events';renderAdmin()};
   var rl=$('#a_reload');if(rl)rl.onclick=function(){if(A.tab==='events')admRefresh();else goTop(BOOT.base)};
   $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;if(g==='f'){if(k==='foto'&&A.acc&&A.acc.cam){if(A.camPrevFn&&A.camSel&&A.camSel.id)A.camPrevFn(A.camSel.id)}else camPrevStop()}
     $$('.stab[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x===t)});
