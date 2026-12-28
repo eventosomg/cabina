@@ -82,6 +82,8 @@ body.tema .kbar{opacity:1}
 .camlay .camctl{flex:1;min-width:0}
 .camlay .campv{flex:0 0 min(44%,400px);position:sticky;top:10px;align-self:flex-start;z-index:5}
 .camlay .campv video{box-shadow:0 8px 30px rgba(0,0,0,.5);background:#000}
+.camlay .campv #f_camclose{position:absolute;right:10px;top:10px;z-index:2}
+@media(max-width:1100px){.camlay.sin .campv{display:none}.camlay.sin .camctl{margin-right:0;padding-top:0}}
 @media(max-width:1100px){.card{backdrop-filter:none;-webkit-backdrop-filter:none}.camlay{display:block}.camlay .campv{position:fixed;right:12px;top:10px;width:min(40vw,340px);flex:none;z-index:40;background:rgba(18,10,36,.9);border-radius:14px;padding:6px;box-shadow:0 8px 30px rgba(0,0,0,.55)}.camlay .campv video{width:100%!important;max-width:none;max-height:none}.camlay .campv #f_camprevh{font-size:11px!important}.camlay .camctl{margin-right:calc(min(40vw,340px) + 22px)}}
 @media(max-width:700px){.camlay{display:block}.camlay .campv{position:fixed;left:0;right:0;top:0;width:auto;border-radius:0 0 14px 14px;padding:6px 0;text-align:center}.camlay .campv video{width:auto!important;max-width:56%;max-height:26vh}.camlay .camctl{margin-right:0;padding-top:calc(26vh + 34px)}}
 @media(max-width:700px){.camlay{flex-direction:column-reverse}.camlay .campv{flex:none;width:100%;top:0;padding:8px 0;background:rgba(18,10,36,.94);border-radius:0 0 14px 14px;text-align:center}.camlay .campv video{width:auto!important;max-width:60%;max-height:30vh}}
@@ -3430,7 +3432,7 @@ function viewForm(){
     '<div id="f_camcur" class="muted"></div>'+
     '<div class="row" style="margin:8px 0"><button class="btn sm" id="f_camfind" type="button">🔍 Buscar cámaras de este equipo</button><button class="btn sm ghost" id="f_camauto" type="button">Automática (frontal)</button></div><div id="f_camlist"></div>'+
     '<label class="chk"><input type="checkbox" id="f_cammir"'+((camDev()?camDev().mirror!==false:e.camMirror!==false)?' checked':'')+'> Espejar la imagen (para cámara frontal)</label>'+
-    '<div class="camlay"><div class="camctl">'+camFxHtml()+'</div><div class="campv"><video id="f_camprev" playsinline muted autoplay style="display:none;width:100%;border-radius:12px"></video><div class="muted" id="f_camprevh" style="font-size:13px;text-align:center;margin-top:6px">Elegí una cámara para ver la imagen en vivo acá.</div></div></div>'+
+    '<div class="camlay sin"><div class="camctl">'+camFxHtml()+'</div><div class="campv"><button type="button" id="f_camclose" class="btn sm" style="display:none">✕ Cerrar</button><video id="f_camprev" playsinline muted autoplay style="display:none;width:100%;border-radius:12px"></video><div class="muted" id="f_camprevh" style="font-size:13px;text-align:center;margin-top:6px">Elegí una cámara para ver la imagen en vivo acá.</div></div></div>'+
         '</div>'+paneOpen('f','foto')+
     '<label class="f">Formato de las fotos</label><select id="f_layout"><option value="strip"'+(elay==='strip'?' selected':'')+'>📸 Tira de 3 fotos · 620×1844</option><option value="frame"'+(elay==='frame'?' selected':'')+'>🖼️ Foto única · 1240×1844</option><option value="half"'+(elay==='half'?' selected':'')+'>🖼️ 2 en 10×15 · 1240×922</option></select><div class="card" id="f_sizes" style="margin:10px 0 14px;padding:12px 14px"></div>'+
     accOpen('marco','Marco')+
@@ -3749,7 +3751,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='443d7f2683b4';
+var BUILD='53e0cace141a';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
@@ -3927,8 +3929,10 @@ function bindForm(){
   }
   var cf=$('#f_camfind');if(cf){
     var camCur=function(){var c=$('#f_camcur');if(c)c.textContent=(A.camSel&&A.camSel.id)?('Cámara elegida: '+(A.camSel.label||'(sin nombre)')):'Cámara automática (frontal).'};
-    var camPrev=function(id){var pv=$('#f_camprev');if(!pv)return;camPrevStop();if(!id){pv.style.display='none';var hh2=$('#f_camprevh');if(hh2)hh2.style.display='';return}
-      navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id}},audio:false}).then(function(st){A.camStream=st;pv.srcObject=st;pv.style.display='block';var hh=$('#f_camprevh');if(hh)hh.style.display='none';pv.style.transform=$('#f_cammir').checked?'scaleX(-1)':'none'}).catch(function(){toast('No pude abrir esa cámara')})};
+    /* la vista previa se puede cerrar: en el celu flota arriba y tapa el menu */
+    var camVer=function(on){var l=$('.camlay'),x=$('#f_camclose'),pv=$('#f_camprev'),h=$('#f_camprevh');if(!pv)return;if(l)l.classList.toggle('sin',!on);if(x)x.style.display=on?'':'none';pv.style.display=on?'block':'none';if(h)h.style.display=on?'none':''};
+    var camPrev=function(id){var pv=$('#f_camprev');if(!pv)return;camPrevStop();if(!id){camVer(false);return}
+      navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id}},audio:false}).then(function(st){A.camStream=st;pv.srcObject=st;camVer(true);pv.style.transform=$('#f_cammir').checked?'scaleX(-1)':'none'}).catch(function(){toast('No pude abrir esa cámara')})};
     camCur();A.camPrevFn=camPrev;if(TABST.f==='cam'&&A.camSel&&A.camSel.id)camPrev(A.camSel.id);
     cf.onclick=function(){
       if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Este navegador no permite elegir cámara');return}
@@ -3946,6 +3950,7 @@ function bindForm(){
         }});
       }).catch(function(){toast('No pude acceder a la cámara: permití el acceso')});
     };
+    $('#f_camclose').onclick=function(){camPrevStop();camVer(false)};
     $('#f_camauto').onclick=function(){A.camSel=null;try{localStorage.removeItem('omg_cam')}catch(x){}camCur();camPrev('');var b=$('#f_camlist');if(b)b.innerHTML=''};
     $('#f_cammir').onchange=function(){var pv=$('#f_camprev');if(pv)pv.style.transform=this.checked?'scaleX(-1)':'none';if(A.camSel&&A.camSel.id){try{localStorage.setItem('omg_cam',JSON.stringify({id:A.camSel.id,label:A.camSel.label||'',mirror:this.checked}))}catch(x){}}};
   }
