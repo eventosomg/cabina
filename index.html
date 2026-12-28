@@ -49,6 +49,7 @@ input:focus,select:focus,textarea:focus{border-color:#ff3d9a}
 .chk input[type=checkbox]:disabled{opacity:.5}
 .kbar{position:fixed;left:10px;bottom:10px;z-index:40;display:flex;gap:8px}
 .kbar{opacity:.6}
+body.tema .kbar{opacity:1}
 .kbar button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:9px 14px;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px);opacity:.85}
 .brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.3px}
 .brand img{height:54px;max-width:200px;object-fit:contain}
@@ -122,7 +123,7 @@ input.pinfield.pinhide{position:absolute!important;width:1px;height:1px;min-heig
 #undo{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:75;max-width:460px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-radius:16px;background:#000e;border:1px solid #ffffff2e}
 .livebtn{width:100%;margin-bottom:8px}
 .ltiles{display:flex;gap:8px;margin-bottom:10px}.ltiles .ltile{flex:1;margin:0;padding:12px 4px;text-align:center}.ltile b{display:block;font-size:30px}.ltile span{font-size:12px}
-#jobchip{position:fixed;right:10px;bottom:10px;z-index:30;pointer-events:none;background:#140a28d9;border:1px solid #ffffff40;border-radius:12px;padding:7px 11px;font-size:13px;font-weight:600}
+#jobchip{color:#fff;position:fixed;right:10px;bottom:10px;z-index:30;pointer-events:none;background:#140a28d9;border:1px solid #ffffff40;border-radius:12px;padding:7px 11px;font-size:13px;font-weight:600}
 .dlw{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 130px);min-height:calc(100dvh - 130px);padding:14px 16px 84px;text-align:center;gap:14px}
 .center.dlp{min-height:0;padding:16px 16px 110px}
 .dlring{position:relative;width:min(58vw,230px);aspect-ratio:1}.dlring svg{width:100%;height:100%;transform:rotate(-90deg)}.dlring circle{fill:none;stroke-width:9;stroke:#ffffff1f}.dlring .fg{stroke:#ff3d9a;stroke-linecap:round;transition:stroke-dashoffset 1s linear}
@@ -1791,6 +1792,18 @@ function T(k){return esc(txOf(B.ev&&B.ev.txt,k))}
 function Tfoto(n){return T('foto_n').replace('{n}',n)}
 function goTxt(){return String((B.ev&&B.ev.goText)||'').trim()||GO_TXT}
 function goBtn(id){var t=goTxt();return '<button class="btn big gotxt'+(t.length>30?' largo':'')+'" id="'+id+'">'+esc(t)+'</button>'}
+/* en vertical, si la camara empuja los botones abajo de la pantalla, se achica hasta que entre todo */
+function aiFit(){
+  var sg=$('#aistage');if(!sg||window.innerWidth>window.innerHeight||!sg.offsetHeight)return;
+  var r=sg.offsetWidth/sg.offsetHeight,w=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*r);
+  sg.style.width=w+'px';
+  for(var i=0;i<6;i++){
+    var last=$('#aialb')||$('#aigo');if(!last||!last.offsetHeight)return;
+    var over=last.getBoundingClientRect().bottom+(window.pageYOffset||0)+($('.kbar')?58:8)-window.innerHeight;
+    if(over<=1)return;
+    var h=Math.max(180,sg.offsetHeight-over);sg.style.width=(h*r)+'px';
+  }
+}
 function renderAiCam(){
   camFace();
   $app.innerHTML='<div class="pbwrap"><div class="pbhead">'+esc(B.ev.name)+'</div>'+
@@ -1802,8 +1815,8 @@ function renderAiCam(){
   camTry(function(){return navigator.mediaDevices.getUserMedia({video:camVC(),audio:false}).catch(function(e){var cp=camPref();if(cp&&cp.id)return navigator.mediaDevices.getUserMedia({video:{facingMode:PB.facing,width:{ideal:1920},height:{ideal:1080}},audio:false});throw e})},function(){return tok===PB.run}).then(function(st){
     if(tok!==PB.run||B.step!=='aicam'){st.getTracks().forEach(function(t){t.stop()});return}
     PB.stream=st;v.srcObject=st;
-    v.onloadedmetadata=function(){var sg=$('#aistage');if(sg&&v.videoWidth){var r=v.videoWidth/v.videoHeight;sg.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;sg.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*r)+'px'}var hn=$('#aihint');if(hn)hn.textContent=txOf(B.ev.txt,'cam_hint');aiFrameSet()};
-    PB.onRot=function(){if(B.step==='aicam')aiFrameSet()};window.addEventListener('resize',PB.onRot);window.addEventListener('orientationchange',PB.onRot);
+    v.onloadedmetadata=function(){var sg=$('#aistage');if(sg&&v.videoWidth){var r=v.videoWidth/v.videoHeight;sg.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;sg.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*r)+'px'}var hn=$('#aihint');if(hn)hn.textContent=txOf(B.ev.txt,'cam_hint');aiFrameSet();aiFit()};
+    PB.onRot=function(){if(B.step==='aicam'){aiFrameSet();aiFit()}};window.addEventListener('resize',PB.onRot);window.addEventListener('orientationchange',PB.onRot);
     function aiFrameSet(){
       var fi=$('#aiframe');if(!fi||!v.videoWidth)return;
       var land0=window.innerWidth>window.innerHeight,F=B.half?halfFrame(land0?'h':'v'):(land0?(B.frameImgH||B.frameImg):(B.frameImg||B.frameImgH));
@@ -1911,9 +1924,10 @@ function startQueue(){
 JB.wait=[];
 function jobChip(){
   var n=Object.keys(JB.run).length+JB.wait.length,b=$('#jobchip');JB.n=n;
-  if(!n&&!JB.bad){if(b)b.remove();return}
+  /* mientras se dibuja no se muestra nada: solo se avisa si algun dibujo fallo */
+  if(!JB.bad){if(b)b.remove();return}
   if(!b){b=document.createElement('div');b.id='jobchip';document.body.appendChild(b)}
-  b.textContent=(n?'🎨 '+n+(n===1?' dibujándose':' dibujándose'):'')+(JB.bad?(n?' · ':'')+'⚠️ '+JB.bad+' sin dibujo':'');
+  b.textContent='⚠️ '+JB.bad+' sin dibujo';
 }
 function jobNext(){
   jobChip();
@@ -3729,7 +3743,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='0bfb0ec88986';
+var BUILD='e0426c2b4237';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
