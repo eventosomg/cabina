@@ -1368,7 +1368,8 @@ function useNext(){
   B.ev=ev;B.half=!!(ev.pbLayout==='frame'&&ev.frameSize==='half');B.aiStrip=!!(ev.ai&&ev.pbLayout==='strip');B.pbOn=B.aiStrip||ev.styles.some(function(s){return s.pb});ev.styles=ev.styles.filter(function(s){return !s.pb});B.style=ev.styles[0]?ev.styles[0].key:null;
   B.frameImg=n.f;B.frameImgH=n.h;B.tiraImg=n.t;
   if(B.mode==='kiosk')bgApply((ev.txt||{}).fondo,ev);
-  if(ev.ai&&!B.aiStrip)setTimeout(function(){faceLoad().catch(function(){})},1500);
+  /* en iPhone/iPad el detector no se carga con la camara prendida (se quedaba sin memoria): se carga despues de la foto */
+  if(ev.ai&&!B.aiStrip&&!IOS)setTimeout(function(){faceLoad().catch(function(){})},1500);
 }
 function boothIdle(){
   if($('#pinbox')||$('.albov'))return false;
@@ -1503,7 +1504,7 @@ function faceLoad(){
     /* la primera pasada de cada tamano es lenta (prepara la placa de video): se hace aca, antes de que haga falta */
     .then(function(){return faceapi.detectAllFaces(mk(64,64),new faceapi.TinyFaceDetectorOptions({inputSize:416}))})
     .then(function(){return new Promise(function(r){setTimeout(r,60)})})
-    .then(function(){return faceapi.detectAllFaces(mk(64,64),new faceapi.TinyFaceDetectorOptions({inputSize:1024}))});
+    .then(function(){return IOS?null:faceapi.detectAllFaces(mk(64,64),new faceapi.TinyFaceDetectorOptions({inputSize:1024}))});
   FACE.p.catch(function(){FACE.p=null});
   return FACE.p;
 }
@@ -1513,7 +1514,7 @@ function faceFind(cv){
     l.forEach(function(d){var b=d.box,o={x:b.x,y:b.y,w:b.width,h:b.height,s:d.score};
       if(out.some(function(q){var ix=Math.min(q.x+q.w,o.x+o.w)-Math.max(q.x,o.x),iy=Math.min(q.y+q.h,o.y+o.h)-Math.max(q.y,o.y);return ix>0&&iy>0&&ix*iy>.3*Math.min(q.w*q.h,o.w*o.h)}))return;
       out.push(o)})})}
-  return run(1024).then(function(){return run(416)}).then(function(){
+  return run(IOS?640:1024).then(function(){return run(416)}).then(function(){
     var mx=Math.max.apply(null,out.map(function(o){return o.w}).concat(0));
     /* la gente chiquita del fondo no cuenta */
     return out.filter(function(o){return o.w>=mx*.4}).sort(function(a,b){return a.x-b.x}).slice(0,9);
@@ -3728,7 +3729,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='557488749727';
+var BUILD='0bfb0ec88986';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
