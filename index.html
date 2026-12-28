@@ -3096,7 +3096,7 @@ document.addEventListener('click',function(e){
   fetch(PC.url+'/salir',{method:'POST'}).then(function(r){if(!r.ok)throw 0;toast('Cerrando…')}).catch(function(){toast('No pude cerrar: este .exe es anterior al botón. Descargá el nuevo o reiniciá la compu.',9000)});
 });
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
-var FORM_TABS=[['datos','📝 Evento'],['cam','📷 Cámara'],['foto','🎨 Diseño'],['pant','📱 Pantalla'],['ai','✨ IA'],['entrega','🖨️ Envío'],['gal','🖼️ Galería'],['res','📊 Resumen']];
+var FORM_TABS=[['datos','📝 Evento'],['cam','📷 Cámara'],['foto','🎨 Diseño'],['pant','📱 Pantalla'],['ai','✨ IA'],['entrega','🖨️ Envío'],['gal','🖼️ Galería']];
 /* campos de texto y vista previa de cada momento (Editar > Pantalla) */
 function txGroup(m){return TXT.filter(function(g){return g[0]===m})[0][2]}
 function txFields(e,m){
@@ -3511,7 +3511,7 @@ function viewForm(){
     ACC_END+
     '</div>'+paneOpen('f','gal')+galTopHtml(e)+
     (e.cabinOf?'<p class="muted">El diseño y las opciones de la galería se cambian desde la <b>Cabina 1</b>.</p>':accOpen('gal','Galería de invitados')+galPaneHtml(e)+ACC_END)+
-    '</div>'+(isNew?'':paneOpen('f','res')+'<div id="f_res" class="notouch"></div></div>')+
+    '</div>'+
     '<div class="savebar"><div id="f_err"></div>'+
     '<div class="row"><button class="btn" id="f_save">Guardar evento</button><button class="btn ghost" id="f_cancel">Cancelar</button></div></div></div>';
   return h;
@@ -3527,12 +3527,11 @@ function sumHtml(){
   var S=A.summary,h='';
   if(Q.n)h='<div class="card" style="margin:0 0 14px"><b>⏳ '+Q.n+(Q.n===1?' archivo en cola':' archivos en cola')+'</b><p class="muted" style="margin:6px 0 0">Todavía no se subieron desde este equipo. Se suben solos cuando hay internet: no cierres la app sin conexión.</p></div>';
   if(!S||S.loading)return h+'<p class="muted">Calculando… la primera vez puede tardar un poco si el evento tiene muchas fotos.</p>';
-  var tile=function(n,t){return '<div class="card gst"><b>'+n+'</b><span class="muted">'+t+'</span></div>'},line=function(t,n){return '<div class="srow"><span>'+t+'</span><b>'+n+'</b></div>'};
-  h+='<h3 class="sech">📸 Fotos</h3><div class="gstg">'+tile(S.total,'Fotos y dibujos')+tile(S.videos,'Videos')+tile(S.prints===undefined?'–':S.prints,S.prints===1?'Hoja impresa':'Hojas impresas')+'</div>'+
-    '<h3 class="sech">💰 Costos y detalles</h3><div class="card" style="margin:0;padding:6px 16px">'+
+  var line=function(t,n){return '<div class="srow"><span>'+t+'</span><b>'+n+'</b></div>'};
+  h+='<h3 class="sech">💰 Costos y detalles</h3><div class="card" style="margin:0;padding:6px 16px">'+
     (S.prints===undefined?'':line('Impresión <small>$ '+HOJA_COST+' por hoja</small>','$ '+(S.prints*HOJA_COST).toLocaleString('es-AR')))+
     line('IA estimado <small>'+(S.costImg?S.gen+' imágenes':'cargá el precio en Ajustes')+'</small>',S.costImg?'US$ '+(S.gen*S.costImg).toFixed(2).replace('.',','):'–')+
-    line('Imágenes hechas con IA',S.gen)+(S.emails?line('Emails recibidos',S.emails):'')+(S.named?line('Con nombre',S.named):'')+'</div>';
+    line('Imágenes hechas con IA',S.gen)+line('Videos',S.videos)+(S.emails?line('Emails recibidos',S.emails):'')+(S.named?line('Con nombre',S.named):'')+'</div>';
   if(S.partial)h+='<div class="err" style="margin-top:12px">El evento tiene muchísimas fotos: este resumen cuenta solo las primeras 700.</div>';
   h+='<div class="card" style="margin-top:14px"><h3>Estilos más usados</h3>'+(S.styles.length?bars(S.styles,'s',function(x){return esc((x.emoji||'')+' '+x.label)}):'<p class="muted">Todavía no hay fotos.</p>')+'</div>';
   h+='<div class="card" style="margin-top:14px"><h3>Fotos por hora</h3>'+(S.hours.length?bars(S.hours,'h',function(x){return x.h+' h'}):'<p class="muted">Todavía no hay fotos.</p>')+'</div>';
@@ -3583,7 +3582,7 @@ function galLoad(id){
 function galPaint(){var box=$('#f_gphotos');if(!box||!A.gallery||box.closest('.pane').className.indexOf(' on')<0)return;box.innerHTML=galHtml();galBind()}
 function formLazy(){
   var e=A.editing;if(!e||!e.id)return;var main=e.cabinOf||e.id;
-  if(TABST.f==='gal')galLoad(main);else if(TABST.f==='res')sumLoad(main);
+  if(TABST.f==='gal')galLoad(main);
 }
 function galHtml(){
   var g=A.gallery,h='';
@@ -3693,7 +3692,7 @@ function viewSettings(){
     '<p class="muted">Link del panel: '+esc(s.base)+'</p></div></div>';
 }
 /* panel del evento en vivo: lo que hace falta mirar y tocar durante la fiesta */
-function viewLive(){return '<h2 style="margin:0 0 12px">'+esc(A.editing.name||'')+'</h2><div id="live">'+liveHtml()+'</div>'}
+function viewLive(){return '<h2 style="margin:0 0 12px">'+esc(A.editing.name||'')+'</h2><div id="live">'+liveHtml()+'</div><h3 class="sech">📊 Resumen</h3><div id="f_res" class="notouch"></div>'}
 function liveHtml(){
   var L=A.live,S=L.sum,l=L.list;
   var tile=function(n,t){return '<div class="card ltile"><b>'+n+'</b><span class="muted">'+t+'</span></div>'};
@@ -3722,7 +3721,7 @@ function liveLoad(full){
   var L=A.live;if(!L||A.tab!=='live')return;
   var mine=function(){return A.live===L&&A.tab==='live'};
   api('listPhotos',A.token,L.id).then(function(l){if(!mine()||(A.gallery&&A.gallery.id===L.id&&A.gallery.busy))return;L.list=delHide(L.id,l);L.err='';livePaint()}).catch(function(e){if(!mine())return;L.err=e.message;livePaint()});
-  if(full||Date.now()-(L.sumAt||0)>55000){L.sumAt=Date.now();api('getEventSummary',A.token,L.id,false).then(function(r){if(!mine())return;L.sum=r;livePaint()}).catch(function(){})}
+  if(full||Date.now()-(L.sumAt||0)>55000){L.sumAt=Date.now();api('getEventSummary',A.token,L.id,false).then(function(r){if(!mine())return;L.sum=r;A.summaryId=L.id;A.summary=r;livePaint();sumPaint()}).catch(function(e){var box=$('#f_res');if(mine()&&box&&!L.sum)box.innerHTML='<div class="err">'+esc(e.message)+'</div>'})}
   if(pcHas())pcCheck(8000).then(function(ok){if(!mine())return;L.prn=ok?(mainPrn()||PC.def||true):false;livePaint()});
   qop('q','all').then(function(a){if(!mine())return;Q.n=a.length;livePaint()}).catch(function(){});
 }
@@ -3751,7 +3750,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='53e0cace141a';
+var BUILD='0129c12df476';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
@@ -3810,7 +3809,7 @@ function adminAct(act,id,btn){
     d.querySelector('#cp').onclick=function(){try{navigator.clipboard.writeText(url);toast('Link copiado')}catch(e){toast('Copialo a mano')}};
   }else if(act==='gal'){A.keepTab='gal';adminAct('edit',id)}
   else if(act==='check')checkOpen(ev);
-  else if(act==='live'){A.editing=ev;A.live={id:ev.cabinOf||ev.id,list:null,sum:null};A.tab='live';renderAdmin();window.scrollTo(0,0);liveLoad(true)}
+  else if(act==='live'){A.editing=ev;A.live={id:ev.cabinOf||ev.id,list:null,sum:null};A.tab='live';A.summaryId=A.live.id;A.summary={loading:true};renderAdmin();sumPaint();gstLoad(A.live.id);window.scrollTo(0,0);liveLoad(true)}
 }
 function bindForm(){
   if(A.editing&&A.editing.id)evStylesLoad();
