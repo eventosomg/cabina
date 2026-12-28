@@ -2695,6 +2695,10 @@ function galBars(r){
   return {top:'<div class="gbar" style="flex:none;align-self:stretch;padding:calc(12px + env(safe-area-inset-top)) 56px 12px;background:#1b0f36f2;border-bottom:1px solid #ffffff22"><h2 style="text-align:center;margin:0">'+esc(g.title||r.evName)+'</h2></div>',
     bottom:'<div class="gbar" style="flex:none;align-self:stretch;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #ffffff22;background:#1b0f36f2">'+(g.showLogo===false?'':'<img src="'+(r.logo||OMG_LOGO)+'" alt="OMG Photobooth" style="height:48px;max-width:90px;object-fit:contain;flex:none">')+omgLinks()+'</div>'};
 }
+/* flecha para volver: solo en los equipos de OMG (los invitados entran por el QR y no tienen a donde volver) */
+function galVuelve(){
+  try{return window.top===window.self&&!!(localStorage.getItem('omg_dk')||localStorage.getItem('omg_team')||sessionStorage.getItem('omg_t'))}catch(e){return false}
+}
 function bootGal(){
   $app.innerHTML='<div class="center"><div class="spinner"></div></div>';
   var cur=null,busy=false,NODL=/[?&]nodl=1/.test(location.search);
@@ -2709,10 +2713,12 @@ function bootGal(){
     if(r.off){$app.innerHTML='<div class="center">'+(g.showLogo===false?'':'<div class="brand" style="margin-bottom:12px">'+brandHtml(g.logo||r.logo)+'</div>')+'<h2>'+esc(g.title||r.evName)+'</h2><p class="muted">La galería de este evento no está disponible.</p></div>';return}
     /* titulo fijo arriba y franja fija abajo con el logo y los contactos */
     var bars=galBars(r);
-    swapApp(bars.top.replace('class="gbar" style="','class="gbar" style="position:sticky;top:0;z-index:20;')+
+    var vuelve=galVuelve();
+    swapApp(bars.top.replace('class="gbar" style="','class="gbar" style="position:sticky;top:0;z-index:20;').replace('<h2 ',(vuelve?'<button id="gback" aria-label="Volver" style="position:absolute;left:10px;bottom:9px;width:40px;height:40px;border-radius:50%;border:1px solid #ffffff40;background:#ffffff1a;color:#fff;font-size:22px;line-height:1;cursor:pointer">←</button>':'')+'<h2 ')+
       '<div style="padding:12px 16px 100px;max-width:1200px;margin:0 auto">'+(g.logo&&g.showLogo!==false?'<div class="brand" style="justify-content:center;margin-bottom:8px">'+brandHtml(g.logo)+'</div>':'')+
       (r.list.length?'<p class="muted" id="ginfo" style="text-align:center;margin-top:0">'+info()+'</p><div class="pgal" id="ggrid"></div>':'<p class="muted" style="text-align:center;margin-top:30px">Todavía no hay fotos. ¡Volvé en un ratito!</p>')+'</div>'+
       bars.bottom.replace('class="gbar" style="','class="gbar" style="position:fixed;left:0;right:0;bottom:0;z-index:20;'),'gal');
+    var gb=$('#gback');if(gb)gb.onclick=function(){if(history.length>1&&document.referrer.indexOf(BOOT.base)===0)history.back();else location.href=prettyUrl('kiosk',{id:BOOT.ev,slug:BOOT.slug})};
     grid();
   }
   function full(first){
@@ -3743,7 +3749,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='e0426c2b4237';
+var BUILD='443d7f2683b4';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
