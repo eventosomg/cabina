@@ -47,6 +47,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid #ffffff2e;background:#ffffff1a;font-weight:700;font-size:15px;text-decoration:none;color:#fff;white-space:nowrap}
 .b.p{border-color:transparent;background:linear-gradient(135deg,#ff3d9a,#7c5cff)}
 .b[disabled]{opacity:.5;pointer-events:none}
+#filt{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;max-width:560px}
+#filt .b{flex:1 1 auto;min-width:0;padding:0 6px;font-size:clamp(12px,3.4vw,15px)}
 #clogo{display:block;margin:4px auto 10px;max-height:90px;max-width:70%}
 #grid{display:flex;gap:10px;align-items:flex-start}
 #grid>div{flex:1;min-width:0}
@@ -117,6 +119,18 @@ document.addEventListener('error',function(e){
   else if(n===1)i.src='https://lh3.googleusercontent.com/d/'+id+'=w1000';
   else if(n===2)setTimeout(function(){i.src='https://drive.google.com/uc?export=view&id='+id},2500);
 },true);
+/* filtro por tipo: fotos sin dibujo, tiras de fotos (llevan hoja de impresion) y dibujos con IA. Con un solo tipo no aparece */
+var FT='all',FILT=[['all','Todo'],['foto','Fotos'],['tira','Tiras de fotos'],['dib','Caricaturas']];
+function esDe(p,f){if(f==='all')return true;var tira=!!p.sheetId,dib=!!p.style&&p.style!=='photobooth';return f==='tira'?tira:f==='dib'?dib:!tira&&!dib}
+function lst(){return FT==='all'?G.list:G.list.filter(function(p){return esDe(p,FT)})}
+function filtros(){
+  var x=$('#filt');if(!x)return;var n=G.list.length,o=FILT.filter(function(f){return f[0]==='all'||G.list.some(function(p){return esDe(p,f[0])})});
+  /* solo aparece si hay algo para separar */
+  var sirve=o.some(function(f){return f[0]!=='all'&&G.list.filter(function(p){return esDe(p,f[0])}).length<n});
+  x.style.display=sirve?'':'none';
+  x.innerHTML=o.map(function(f){return '<button type="button" class="b'+(FT===f[0]?' p':'')+'" data-f="'+f[0]+'" aria-pressed="'+(FT===f[0])+'">'+f[1]+'</button>'}).join('');
+  [].forEach.call(x.children,function(b){b.onclick=function(){var f=b.getAttribute('data-f');if(f===FT||busy)return;FT=f;shown=0;scrollTo(0,0);filtros();info();grid()}});
+}
 function canDl(){return !NODL&&(G.gal||{}).allowDl!==false}
 function links(){return '<a class="lk" target="_blank" rel="noopener" href="https://wa.me/5491171091586?text='+encodeURIComponent('¡Hola OMG! Vi las fotos de la galería y quiero consultar.')+'">'+WA+'WhatsApp</a><a class="lk" target="_blank" rel="noopener" href="https://www.instagram.com/omgphotobooth">'+IG+'Instagram</a>'}
 function logoHtml(){var g=G&&G.gal||{};return g.showLogo===false?'':'<img src="'+(!g.hasLogo&&/^data:image\//.test(g.logo||'')?g.logo:LOGO)+'" alt="OMG Photobooth">'}
@@ -131,7 +145,7 @@ function look(){
 }
 function bars(){$('#bot').innerHTML=sel?selBar():logoHtml()+links();if(sel)bindSel()}
 function info(){
-  var x=$('#info');if(!x)return;var g=G.gal||{},n=G.list.length;
+  var x=$('#info');if(!x)return;var g=G.gal||{},n=lst().length;
   x.innerHTML='<span>'+(sel?'Tocá las fotos que quieras':g.subtitle?esc(g.subtitle):g.showCount===false?'Tocá una para verla':n+(n===1?' foto':' fotos'))+'</span>'+(canDl()&&n?'<button class="b" id="bsel">'+(sel?'Cancelar':'Elegir varias')+'</button>':'');
   var b=$('#bsel');if(b)b.onclick=function(){setSel(sel?null:{})};
 }
@@ -140,9 +154,10 @@ function draw(){
   var g=G.gal||{},m=$('#main');look();
   if(G.off){m.innerHTML='<p class="msg">La galería de este evento no está disponible.</p>';bars();return}
   if(!G.list.length){m.innerHTML='<p class="msg">Todavía no hay fotos. ¡Volvé en un ratito!</p>';bars();return}
-  m.innerHTML=(g.hasLogo&&g.showLogo!==false&&/^data:image\//.test(g.logo||'')?'<img id="clogo" src="'+g.logo+'" alt="">':'')+'<div id="info"></div><div id="grid"></div><button class="b" id="more">Ver más fotos</button>';
+  m.innerHTML=(g.hasLogo&&g.showLogo!==false&&/^data:image\//.test(g.logo||'')?'<img id="clogo" src="'+g.logo+'" alt="">':'')+'<div id="info"></div><div id="filt"></div><div id="grid"></div><button class="b" id="more">Ver más fotos</button>';
   if(sel)m.classList.add('sel');
-  info();bars();grid();
+  if(FT!=='all'&&(!lst().length||lst().length===G.list.length))FT='all';
+  info();filtros();bars();grid();
 }
 var io=null;
 function grid(){
@@ -150,14 +165,14 @@ function grid(){
   for(var i=0;i<n;i++){var d=document.createElement('div');box.appendChild(d);cols.push(d)}
   if(io)io.disconnect();
   var more=$('#more');more.onclick=function(){add(shown+PAGE)};add(want);
-  if(window.IntersectionObserver){io=new IntersectionObserver(function(es){if(es.some(function(e){return e.isIntersecting})&&shown<G.list.length){add(shown+PAGE);io.unobserve(more);setTimeout(function(){io.observe(more)},300)}},{rootMargin:'700px'});io.observe(more)}
+  if(window.IntersectionObserver){io=new IntersectionObserver(function(es){if(es.some(function(e){return e.isIntersecting})&&shown<lst().length){add(shown+PAGE);io.unobserve(more);setTimeout(function(){io.observe(more)},300)}},{rootMargin:'700px'});io.observe(more)}
 }
 var RAT=store('omg_grat')||{},ratT=0;
 function add(to){
   var n=cols.length,w=Math.ceil(innerWidth/n*Math.min(2,devicePixelRatio||1)/200)*200;w=Math.max(200,Math.min(800,w));
-  to=Math.min(to,G.list.length);
+  var L=lst();to=Math.min(to,L.length);
   for(;shown<to;shown++)(function(i){
-    var p=G.list[i],b=document.createElement('button'),im=new Image();
+    var p=L[i],b=document.createElement('button'),im=new Image();
     b.className='it'+(sel&&sel[p.id]?' on':'');b.type='button';b.setAttribute('data-p',p.id);b.setAttribute('aria-label','Foto '+(i+1)+(p.name?' de '+p.name:''));
     if(RAT[p.imageId])b.style.aspectRatio=RAT[p.imageId];
     im.alt='Foto '+(i+1)+(p.name?' de '+p.name:'')+' en '+title();im.loading=i<n*2?'eager':'lazy';im.decoding='async';if(i<n)im.setAttribute('fetchpriority','high');im.setAttribute('data-id',p.imageId);
@@ -167,7 +182,7 @@ function add(to){
     b.onclick=function(){if(sel)pick(p,b);else open(p.id)};
     cols[i%n].appendChild(b);
   })(shown);
-  $('#more').style.display=shown<G.list.length?'':'none';
+  $('#more').style.display=shown<L.length?'':'none';
 }
 /* estadisticas anonimas: se juntan en el celular y se mandan de a tandas. Los equipos de OMG no cuentan */
 var GS=(function(){
@@ -231,7 +246,7 @@ function file(id){
   return FILES[id];
 }
 /* ---- foto en grande ---- */
-function ix(id){for(var i=0;i<G.list.length;i++)if(G.list[i].id===id)return i;return -1}
+function ix(id){var L=lst();for(var i=0;i<L.length;i++)if(L[i].id===id)return i;return -1}
 function linkOf(p){return BASE+'galeria.html?s='+encodeURIComponent((G.gal||{}).slug||G.id)+'&f='+p.id+(NODL?'&nodl=1':'')}
 function open(id){
   if(view||ix(id)<0)return;
@@ -243,13 +258,13 @@ function close(){if(!view)return;view.remove();view=null;document.body.style.ove
 function back(){if(history.state&&history.state.f)history.back();else close()}
 window.addEventListener('popstate',close);
 document.addEventListener('keydown',function(e){if(!view)return;if(e.key==='Escape')back();if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
-function go(n){var i=ix(view.getAttribute('data-p')),l=G.list.length;show(G.list[(i+n+l)%l].id)}
+function go(n){var L=lst(),i=ix(view.getAttribute('data-p')),l=L.length;show(L[(i+n+l)%l].id)}
 function dlBtn(id,label,cls){return IOS&&canShare([new File(['x'],'a.jpg',{type:'image/jpeg'})])?'<button class="b '+cls+'" data-get="'+id+'" data-l="'+label+'" disabled>⏳ '+label+'</button>':'<a class="b '+cls+'" href="https://drive.google.com/uc?export=download&id='+id+'">⬇︎ '+label+'</a>'}
 function show(id){
-  var i=ix(id),p=G.list[i],l=G.list.length;if(view.getAttribute('data-p')!==id)GS.hit('o');view.setAttribute('data-p',id);
+  var L=lst(),i=ix(id),p=L[i],l=L.length;if(view.getAttribute('data-p')!==id)GS.hit('o');view.setAttribute('data-p',id);
   view.innerHTML='<div id="top" class="bar">'+esc(title())+'</div><button class="rd x" aria-label="Volver a la galería">←</button><a class="rd sh" id="wsh" aria-label="Compartir por WhatsApp" title="Compartir por WhatsApp" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent('Mirá esta foto de '+title()+' 📸 '+linkOf(p))+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></a><div class="n">'+(i+1)+' / '+l+(p.name?' · '+esc(p.name):'')+'</div><div class="pic"><img data-id="'+p.imageId+'" alt="Foto '+(i+1)+' en '+esc(title())+'" src="'+th(p.imageId,1600)+'">'+(l>1?'<button class="rd l" aria-label="Anterior">‹</button><button class="rd r" aria-label="Siguiente">›</button>':'')+'</div>'+
     '<div class="ac">'+(canDl()?dlBtn(p.imageId,'Descargar foto','p')+(p.videoId?dlBtn(p.videoId,'Descargar video',''):''):'')+'</div><div id="bot2" class="bar">'+logoHtml()+links()+'</div>';
-  $('.x',view).onclick=back;if(l>1){$('.l',view).onclick=function(){go(-1)};$('.r',view).onclick=function(){go(1)};new Image().src=th(G.list[(i+1)%l].imageId,1600)}
+  $('.x',view).onclick=back;if(l>1){$('.l',view).onclick=function(){go(-1)};$('.r',view).onclick=function(){go(1)};new Image().src=th(L[(i+1)%l].imageId,1600)}
   [].forEach.call(view.querySelectorAll('[data-get]'),function(b){
     var fid=b.getAttribute('data-get'),lb=b.getAttribute('data-l'),f=null;
     file(fid).then(function(x){f=x;b.disabled=false;b.textContent='📲 '+lb}).catch(function(){var a=document.createElement('a');a.className=b.className;a.href='https://drive.google.com/uc?export=download&id='+fid;a.textContent='⬇︎ '+lb;b.replaceWith(a)});
@@ -270,7 +285,7 @@ function zoom(box,im){
     else if(s>1){x=x0+a[0].x-m0.x;y=y0+a[0].y-m0.y;put()}});
   function up(e){if(!P[e.pointerId])return;delete P[e.pointerId];
     if(st&&e.type==='pointerup'){var dx=e.clientX-st.x,dy=e.clientY-st.y;
-      if(s===1&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)&&G.list.length>1){go(dx<0?1:-1);return}
+      if(s===1&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)&&lst().length>1){go(dx<0?1:-1);return}
       if(Math.abs(dx)<10&&Math.abs(dy)<10){var t=Date.now();if(t-last<320){s=s>1?1:2.5;x=y=0;last=0}else last=t}}
     st=null;put();base()}
   box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
@@ -301,7 +316,7 @@ function tick(){
 function fail(e){$('#main').innerHTML='<p class="msg">'+(e.app?esc(/no encontrad/i.test(e.message)?'No encontramos este evento. Revisá el link.':e.message):'No pudimos cargar las fotos. Reintentando…')+'</p>'}
 function first(){if(G&&G.id&&!G.off&&!SEENV){SEENV=1;GS.visit(G.id,'v')}if(WANT&&G&&G.list){var w=WANT;WANT='';if(PID.test(w)&&ix(w)>=0)open(w);else toast('Esa foto ya no está en la galería')}}
 document.addEventListener('click',function(e){
-  var a=e.target.closest&&e.target.closest('a');if(!a)return;var h=a.href||'',id=view&&view.getAttribute('data-p'),p=id&&G.list[ix(id)];
+  var a=e.target.closest&&e.target.closest('a');if(!a)return;var h=a.href||'',id=view&&view.getAttribute('data-p'),p=id&&lst()[ix(id)];
   if(a.id==='wsh')GS.hit('s');else if(h.indexOf('wa.me/549')>0)GS.hit('w');else if(h.indexOf('instagram.com')>0)GS.hit('i');
   else if(p&&h.indexOf('export=download')>0)hitFile(p,h.split('id=')[1]);
 },true);

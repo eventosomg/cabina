@@ -257,6 +257,14 @@ body.fondoclaro .kres h2,body.fondoclaro .kres h2 *{-webkit-text-fill-color:#2a1
 .kqr p{margin:8px 0 0;font-weight:700;font-size:17px}
 .kctl{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(92vw,400px)}
 @media(orientation:landscape){.kmain{flex-direction:row;align-items:stretch;justify-content:center}.kart{min-height:0}.kside{flex-direction:column;flex-wrap:nowrap;width:360px;gap:14px}.kctl{width:100%}}
+/* que nada se pise: lugar para "Volver" abajo en la cabina, album en linea y QR en pantallas bajas */
+body.conbar #app>.center{padding-bottom:66px;box-sizing:border-box}
+body.conbar #app>.wrap{padding-bottom:74px}
+@media(max-height:600px) and (orientation:portrait){.pbwrap{gap:6px;padding:8px 14px}.pbwrap .btn{min-height:44px;font-size:16px;padding-top:8px;padding-bottom:8px}.pbwrap .btn.big{min-height:54px;font-size:18px}.pbwrap p{margin:2px 0;font-size:13px}.pbwrap .pbhead{font-size:18px;padding:5px 16px}.kres{gap:8px;padding-top:10px}.kres .kart{min-height:130px}.kres .btn{min-height:44px;padding-top:8px;padding-bottom:8px}.kcola .kart{min-height:64px}.kcola .kqr .qr{width:29vh}.kcola .ktit h2{font-size:28px}.kcola .btn.big{margin-top:2px!important}}
+@media(orientation:landscape) and (max-height:500px){body.conbar .pbwrap{padding-left:108px;padding-right:108px;gap:8px}body.conbar .pbwrap .btn{min-height:46px;font-size:16px;padding:8px 16px}body.conbar .pbwrap .btn.big{min-height:54px;font-size:19px}}
+@media(max-width:560px),(max-height:500px){#pbalb{position:static}}
+@media(orientation:landscape) and (max-height:500px){.kcola .ktit h2{font-size:28px}.kcola .ktit p{font-size:15px;margin:2px 0}.kcola .kmain{flex:1 0 auto}.kcola .kqr .qr{width:32vh}.kcola .kqr p{font-size:13px;margin-top:4px}.kcola .kside{gap:6px}.kcola .btn.big{min-height:46px;font-size:18px;margin-top:0!important}}
+.lacts .btn{text-align:center;justify-content:center}
 .pbres{display:flex;gap:30px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%}
 .pbres .final{max-height:64vh;width:auto;max-width:min(80vw,420px)}
 .pbq{display:flex;flex-direction:column;align-items:center;gap:12px;width:min(86vw,300px);text-align:center}
@@ -1285,7 +1293,7 @@ var B={mode:'kiosk',ev:null,frameImg:null,frameImgH:null,selfieHi:null,rawW:0,ra
 function bootBooth(mode){
   B.mode=mode;
   if(mode==='kiosk'){var kb=document.createElement('div');kb.className='kbar';
-    kb.innerHTML='<button id="k_home">← Volver</button>';document.body.appendChild(kb);
+    kb.innerHTML='<button id="k_home">← Volver</button>';document.body.appendChild(kb);document.body.classList.add('conbar');
     $('#k_home').onclick=function(){leaveCabin()};
     /* al entrar a la cabina se cierra la sesion del panel: para volver hay que poner el PIN */
     try{sessionStorage.removeItem('omg_t')}catch(e){}}
@@ -1794,16 +1802,18 @@ function T(k){return esc(txOf(B.ev&&B.ev.txt,k))}
 function Tfoto(n){return T('foto_n').replace('{n}',n)}
 function goTxt(){return String((B.ev&&B.ev.goText)||'').trim()||GO_TXT}
 function goBtn(id){var t=goTxt();return '<button class="btn big gotxt'+(t.length>30?' largo':'')+'" id="'+id+'">'+esc(t)+'</button>'}
-/* en vertical, si la camara empuja los botones abajo de la pantalla, se achica hasta que entre todo */
+/* si la camara empuja los botones abajo de la pantalla, se achica hasta que entre todo */
 function aiFit(){
-  var sg=$('#aistage');if(!sg||window.innerWidth>window.innerHeight||!sg.offsetHeight)return;
+  var sg=$('#aistage');if(!sg||!sg.offsetHeight)return;
   var r=sg.offsetWidth/sg.offsetHeight,w=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*r);
   sg.style.width=w+'px';
   for(var i=0;i<6;i++){
     var last=$('#aialb')||$('#aigo');if(!last||!last.offsetHeight)return;
-    var over=last.getBoundingClientRect().bottom+(window.pageYOffset||0)+($('.kbar')?58:8)-window.innerHeight;
+    /* solo se reserva lugar para "Volver" si los botones llegan hasta ese rincon */
+    var kb=$('#k_home'),pri=$('#aigo')||last,res=kb&&Math.min(pri.getBoundingClientRect().left,last.getBoundingClientRect().left)<kb.getBoundingClientRect().right+6?58:8;
+    var over=last.getBoundingClientRect().bottom+(window.pageYOffset||0)+res-window.innerHeight;
     if(over<=1)return;
-    var h=Math.max(180,sg.offsetHeight-over);sg.style.width=(h*r)+'px';
+    var h=Math.max(Math.min(150,window.innerHeight*0.36),sg.offsetHeight-over);sg.style.width=(h*r)+'px';
   }
 }
 function renderAiCam(){
@@ -3750,7 +3760,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='0129c12df476';
+var BUILD='a471a6c13808';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
