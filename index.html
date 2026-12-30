@@ -3069,7 +3069,7 @@ function renderAdmin(){
   bindAdmin();
 }
 function viewEvents(){
-  var h='<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;margin-bottom:12px"><h2 style="margin:0">'+(isOp()?'Eventos':'Tus eventos')+'</h2><div class="row" style="flex-wrap:nowrap;align-items:center">'+(pcHas()?'<button class="btn ghost sm" type="button" id="closeapp">✕ Cerrar programa</button>':'')+'<button class="btn" id="newev" aria-label="Nuevo evento" title="Nuevo evento">＋</button></div></div>';
+  var h='<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;margin-bottom:12px"><h2 style="margin:0">'+(isOp()?'Eventos':'Tus eventos')+'</h2><div class="row" style="flex-wrap:nowrap;align-items:center">'+(pcHas()?'<button class="btn ghost sm" type="button" id="closeapp">✕ Cerrar programa</button>':'')+''+(isOp()?'':'<button class="btn ghost" type="button" id="calbtn" aria-label="Traer del calendario" title="Traer del calendario">🗓️</button>')+'<button class="btn" id="newev" aria-label="Nuevo evento" title="Nuevo evento">＋</button></div></div>';
   if(A.settings&&!A.settings.hasKey)h+='<div class="err">Falta cargar la clave de OpenAI. Andá a <b>Ajustes</b> para activarla.</div>';
   if(!A.events.length)h+='<div class="card"><p>Todavía no creaste ningún evento. Tocá el botón ＋ para empezar.</p></div>';
   var now=Date.now(),grp={live:[],fut:[],past:[]};
@@ -3106,6 +3106,22 @@ function viewEvents(){
   return h;
 }
 var TABST={s:'openai',f:'datos'};
+/* eventos desde el calendario de OMG: solo el administrador; solo al abrir Eventos y con el botón */
+var CAL={at:0,on:false};
+function calAuto(){if(isOp()||!A.token||Date.now()-CAL.at<600000)return;calRun(false)}
+function calRun(force){
+  if(CAL.on){if(force)toast('Ya estoy trayendo el calendario…');return}
+  CAL.on=true;CAL.at=Date.now();if(force)toast('Buscando en el calendario…');
+  api('calSync',A.token,!!force).then(function(r){
+    CAL.on=false;if(!r||r.skip)return;
+    if(r.busy){if(force)toast('Ya se está trayendo el calendario, probá en un momento');return}
+    if(r.connected===false){if(force)alert('Todavía no puedo ver el calendario de OMG.\n\nEn Google Calendar, con la cuenta '+r.calendar+': Configuración del calendario → Compartir con determinadas personas → agregar infoeventosomg@gmail.com con “Ver todos los detalles del evento”.');return}
+    var n=(r.created||[]).length,u=r.updated||0;
+    if(n||u){toast('Del calendario: '+(n?n+(n===1?' evento nuevo':' eventos nuevos'):'')+(n&&u?' y ':'')+(u?u+(u===1?' actualizado':' actualizados'):''));admRefresh()}
+    else if(force)toast(r.error?'No pude crear un evento: '+r.error:'No hay eventos nuevos en el calendario');
+    if(r.more&&(n||u))setTimeout(function(){if(A.token)calRun(true)},1500);
+  }).catch(function(e){CAL.on=false;if(force)toast(e.message)});
+}
 /* cierra OMG Cabina.exe (en modo kiosco no hay ventana para cerrar) */
 document.addEventListener('click',function(e){
   if(!e.target.closest||!e.target.closest('#closeapp'))return;
@@ -3964,7 +3980,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='8abdd9aa2ed7';
+var BUILD='4ba991ba95c1';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
@@ -3984,6 +4000,8 @@ function bindAdmin(){
   $$('.stab').forEach(function(t){t.onclick=function(){var g=t.getAttribute('data-pg'),k=t.getAttribute('data-pk');TABST[g]=k;if(g==='f'){if(k==='cam'){if(A.camPrevFn&&A.camSel&&A.camSel.id)A.camPrevFn(A.camSel.id)}else camPrevStop()}
     $$('.stab[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x===t)});
     $$('.pane[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')===k)});if(g==='f')formLazy()}});
+  var cb=$('#calbtn');if(cb)cb.onclick=function(){calRun(true)};
+  if(A.tab==='events')calAuto();
   var nb=$('#newev');if(nb)nb.onclick=function(){A.editing=null;A.gest=null;A.frameData=undefined;A.frameHData=undefined;A.tab='form';renderAdmin()};
   $$('[data-more]').forEach(function(b){b.onclick=function(){var m=$('#more_'+b.getAttribute('data-more')),o=!m.classList.contains('on');$$('.moremenu').forEach(function(x){x.classList.remove('on')});$$('[data-more]').forEach(function(x){x.setAttribute('aria-expanded','false')});m.classList.toggle('on',o);b.setAttribute('aria-expanded',o)}});
   $$('[data-act]').forEach(function(b){b.onclick=function(){adminAct(b.getAttribute('data-act'),b.getAttribute('data-id'),b)}});
