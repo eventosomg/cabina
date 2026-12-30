@@ -2405,7 +2405,7 @@ function prnDoc(u,n,fit,tr,eg){
 }
 /* ---- impresion directa: OMG Cabina.exe (Windows) recibe la hoja y la manda a la impresora sin ningun cartel.
    El programa abre la app con ?pc=1; en los demas equipos no se busca nada ---- */
-var PC_VER=6,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
+var APP_FECHA='30/12 14:55',PC_VER=7,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
 try{if(/[?&]pc=1\b/.test(location.search))localStorage.setItem('omg_pc','1')}catch(e){}
 function pcHas(){if(PC.flag)return true;try{return localStorage.getItem('omg_pc')==='1'}catch(e){return false}}
 /* si la marca ?pc=1 no llego, se pregunta directamente si el programa esta abierto en esta compu */
@@ -2516,7 +2516,7 @@ function pcBind(e){
   };
   pcCheck(15000).then(function(ok){
     var t=$('#f_pcst');if(!t||!sel.isConnected)return;paint();
-    t.textContent=(ok&&!cab)&&PC.name&&(PC.list||[]).length&&PC.ver>=3?(PC.ver<PC_VER?'⚠️ Conectado con un OMG Cabina.exe anterior ('+PC.ver+'). Bajá el nuevo para que no se vea más la ventana de impresión.':'✅ Conectado. Ahora imprime en: '+PC.name+(PC.last?' · Última hoja: '+PC.last:'')):!ok?'⚠️ No encuentro el programa. Cerrá la app y abrila con OMG Cabina.exe. Si Chrome pide permiso para conectarse a este equipo, tocá Permitir.':
+    t.textContent=(ok&&!cab)&&PC.name&&(PC.list||[]).length&&PC.ver>=3?(PC.ver<PC_VER?'⚠️ Tenés el OMG Cabina.exe v'+PC.ver+' y el último es v'+PC_VER+'. Bajá el nuevo.':'✅ Conectado (programa v'+PC.ver+'). Ahora imprime en: '+PC.name+(PC.last?' · Última hoja: '+PC.last:'')):!ok?'⚠️ No encuentro el programa. Cerrá la app y abrila con OMG Cabina.exe. Si Chrome pide permiso para conectarse a este equipo, tocá Permitir.':
       PC.ver<3?'⚠️ Este OMG Cabina.exe es anterior: para elegir impresora cerralo y abrí el nuevo.':
       (PC.list.length?'✅ Conectado.'+(cab?' Dejá la compu con la app abierta durante el evento.':''):'⚠️ Conectado, pero Windows no muestra ninguna impresora.');
   });
@@ -2915,8 +2915,8 @@ function renderLogin(msg,bad){
   $app.innerHTML='<div class="center"><div class="brand" style="margin-bottom:20px">'+brandHtml(null)+'</div><h2>Ingresá tu PIN</h2>'+
     '<div style="width:min(92vw,340px)"><input type="password" id="pin" placeholder="PIN">'+
     (msg?'<div class="err">'+esc(msg)+'</div>':'')+
-    '<button class="btn" id="login" style="width:100%;margin-top:14px">Entrar</button></div></div>';
-  var pin=$('#pin');
+    '<button class="btn" id="login" style="width:100%;margin-top:14px">Entrar</button><p class="muted" id="verfoot" style="text-align:center;font-size:13px;margin:18px 0 0;overflow-wrap:anywhere"></p></div></div>';
+  verPaint();var pin=$('#pin');
   function go(){
     var b=$('#login');b.disabled=true;b.textContent='Entrando…';
     api('adminLogin',pin.value).then(function(t){A.token=t;try{sessionStorage.setItem('omg_t',t)}catch(e){}
@@ -3065,8 +3065,21 @@ function renderAdmin(){
   else if(A.tab==='form')h+=viewForm();
   else if(A.tab==='fin')h+=viewFin();
   else h+=viewSettings();
-  $app.innerHTML=h+'</div>';
-  bindAdmin();
+  $app.innerHTML=h+'<p class="muted" id="verfoot" style="text-align:center;font-size:13px;margin:22px 0 0;overflow-wrap:anywhere"></p></div>';
+  bindAdmin();verPaint();
+}
+/* pie del panel: qué versión hay puesta, para saber si es la última */
+function verText(){
+  var app=/^\d/.test(APP_FECHA)?'App actualizada el '+APP_FECHA+'<br>':'',ult='el último es v'+PC_VER,
+    baja=' · <a href="'+BOOT.base+'OMG-Cabina.zip" style="color:inherit">Bajar</a>';
+  if(!pcHas())return app+'Programa de Windows: '+ult+(pcCanFind()?baja:'');
+  if(PC.estado===undefined)return app+'Programa de Windows: buscando…';
+  if(!PC.estado)return app+'Programa de Windows: no está abierto ('+ult+')'+baja;
+  return app+(PC.ver>=PC_VER?'Programa de Windows v'+PC.ver+' ✅ es el último':'⚠️ Programa de Windows v'+PC.ver+': '+ult+baja);
+}
+function verPaint(){
+  var f=$('#verfoot');if(!f)return;f.innerHTML=verText();
+  if(pcHas())pcCheck(8000).then(function(ok){PC.estado=ok;var x=$('#verfoot');if(x)x.innerHTML=verText()});
 }
 function viewEvents(){
   var h='<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;margin-bottom:12px"><h2 style="margin:0">'+(isOp()?'Eventos':'Tus eventos')+'</h2><div class="row" style="flex-wrap:nowrap;align-items:center">'+(pcHas()?'<button class="btn ghost sm" type="button" id="closeapp">✕ Cerrar programa</button>':'')+''+(isOp()?'':'<button class="btn ghost" type="button" id="calbtn" aria-label="Traer del calendario" title="Traer del calendario">🗓️</button>')+'<button class="btn" id="newev" aria-label="Nuevo evento" title="Nuevo evento">＋</button></div></div>';
@@ -4000,7 +4013,7 @@ function checkOpen(ev){
     row('Internet y servidor',navigator.onLine===false?P.resolve(['bad','Este equipo no tiene internet. Las fotos se guardan acá y se suben cuando vuelve.']):api('getEvent',ev.id).then(function(){var s=(Date.now()-t0)/1000;return [s>12?'warn':'ok','Respondió en '+s.toFixed(1).replace('.',',')+' s'+(s>12?' (está lento)':'')]}));
     row('Cámara',!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?P.resolve(['bad','Este navegador no puede usar la cámara']):navigator.mediaDevices.getUserMedia({video:camDev()&&camDev().id?{deviceId:{ideal:camDev().id}}:{facingMode:'user'}}).then(function(s){
       if(dead){s.getTracks().forEach(function(t){t.stop()});return ['na','']}cam=s;var v=d.querySelector('#chkv');v.srcObject=s;v.style.display='block';return ['ok',(s.getVideoTracks()[0]||{}).label||'Funciona']}).catch(function(e){return ['bad',e&&e.name==='NotAllowedError'?'Falta dar permiso a la cámara':'No se pudo abrir la cámara']}));
-    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:PC.ver<PC_VER?['warn','El OMG Cabina.exe es anterior: con el nuevo no se ve la ventana de impresión']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
+    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:PC.ver<PC_VER?['warn','Tenés OMG Cabina.exe v'+PC.ver+' y el último es v'+PC_VER+': bajá el nuevo']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
     row('Diseño del marco',P.resolve((strip?ev.hasTira:(ev.hasFrame||ev.hasFrameH))?['ok',strip?'Tira cargada':'Marco cargado']:['warn','Sin diseño cargado'+(strip?' para la tira':'')]));
     row('Inteligencia artificial',!ev.aiOn?P.resolve(['na','Apagada en este evento']):api('probarOpenAI',A.token).then(function(){return ['ok','La clave responde. El saldo no se ve desde acá: miralo en tu cuenta de OpenAI.']}));
     row('Galería y QR',(main.gal&&main.gal.on===false)?P.resolve(['warn','La galería está apagada']):fetch(BOOT.base+'galeria.html?x='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('La página de la galería no abre');return api('publicPhotos',main.id,1)}).then(function(r){return ['ok','Abre bien · '+(r.total||0)+' fotos']}));
@@ -4011,7 +4024,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='fc70ca9c612c';
+var BUILD='78732b87c823';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
