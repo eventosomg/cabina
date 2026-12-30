@@ -3083,7 +3083,7 @@ function viewEvents(){
   if(!TABST.e||TABST.e==='x')TABST.e=grp.live.length?'live':(grp.fut.length?'fut':'past');
   var ET=[['live','🔴 Vivo ('+grp.live.length+')'],['fut','📅 Futuros ('+grp.fut.length+')'],['past','✅ Pasados ('+grp.past.length+')']];
   var card=function(e){
-    return '<div class="card"><h3>'+esc(e.name)+'</h3><p class="muted">'+esc(fmtDate(e.date))+(e.place?' · '+esc(e.place):'')+'</p>'+
+    return '<div class="card"><h3>'+esc(evNom(e))+'</h3>'+(e.internal&&e.internal!==e.name?'<p style="margin:-4px 0 6px">🎉 '+esc(e.name)+'</p>':'')+'<p class="muted">'+esc(fmtDate(e.date))+(e.place?' · '+esc(e.place):'')+'</p>'+
       (e._live?'<button class="btn sm livebtn" data-act="live" data-id="'+e.id+'">📊 Panel en vivo</button>':'')+
       '<div class="evbtns">'+
       '<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>'+
@@ -3450,9 +3450,10 @@ function viewForm(){
   var e=A.editing||{},isNew=!e.id;
   var sel=(e.styles&&e.styles.length)?e.styles:['personalizado','caricatura','oleo','popart'];
   var elay=(e.pbLayout==='frame'&&e.frameSize==='half')?'half':(e.pbLayout||'strip');
-  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(e.name||'')+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>')+'</div>'+cabBarHtml(e)+subTabs('f',FORM_TABS.filter(function(t){return (!isNew||t[0]!=='res')&&!(e.cabinOf&&t[0]==='gest')}))+'<div class="card" id="formcard">'+paneOpen('f','datos')+
+  var h=(isNew?'':'<div class="muted" style="font-size:13px;margin:0 0 2px">'+esc(evNom(e))+'</div>')+'<div class="row" style="align-items:center;gap:12px"><h2 style="margin:0">'+(isNew?'Nuevo evento':'Editar evento')+'</h2>'+(isNew?'':'<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>')+'</div>'+cabBarHtml(e)+subTabs('f',FORM_TABS.filter(function(t){return (!isNew||t[0]!=='res')&&!(e.cabinOf&&t[0]==='gest')}))+'<div class="card" id="formcard">'+paneOpen('f','datos')+
     (e.cabinOf?'<p class="muted">Los datos del evento (nombre, fecha, lugar, bienvenida) y la galería se cambian desde la <b>Cabina 1</b>.</p><label class="f">Nombre de esta cabina</label><input type="text" id="f_cabname" maxlength="30" value="'+esc(e.cabinName||'')+'">':'')+'<div id="f_evdata"'+(e.cabinOf?' style="display:none"':'')+'>'+
-    '<label class="f">Nombre del evento *</label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Cumple de Sofi">'+
+    '<label class="f">Título del evento * <small class="muted">(lo ven los invitados)</small></label><input type="text" id="f_name" maxlength="80" value="'+esc(e.name||'')+'" placeholder="Ej: Agus & Matu">'+
+    '<label class="f">Nombre interno <small class="muted">(solo ustedes; el del calendario)</small></label><input type="text" id="f_internal" maxlength="80" value="'+esc(e.internal||'')+'" placeholder="Ej: Bus - Antonella">'+
     '<div class="grid g2"><div><label class="f">Fecha y hora de inicio</label>'+dtField('f_date',e.date)+'</div>'+
     '<div><label class="f">Fin (opcional)</label>'+dtField('f_end',e.end)+'</div></div>'+
     '<label class="f">Lugar</label><input type="text" id="f_place" maxlength="120" value="'+esc(e.place||'')+'" placeholder="Salón, dirección…">'+
@@ -3561,7 +3562,7 @@ var GMED=['','Efectivo','Transferencia','Mercado Pago','Tarjeta','Cheque','Otro'
 var GSECS=[
   ['👷 Operadores',[['operadores','Operadores','text','Nombres'],['opPago','Pago a operadores (total)','money']]],
   ['💰 Cobros',[['total','Costo total del servicio','money'],['traslado','Costo de traslado (lo que se le cobra)','money'],['extraDet','Extras (detalle)','text','Ej: hora extra'],['extra','Extras (importe que se cobra)','money'],['sena','Seña cobrada','money'],['senaMedio','Medio de pago de la seña','medio'],['saldoEf','¿El saldo lo pagan en efectivo en el evento?','sino'],['pagado','Cobrado además de la seña','money'],['pagadoMedio','Medio de pago','medio']]],
-  ['🧾 Gastos',[['gTraslado','Gasto real de traslado','money'],['gOtros','Otros gastos','money'],['dolar','Dólar (para descontar la IA, opcional)','money']]],
+  ['🧾 Gastos',[['gTraslado','Gasto real de traslado','money'],['gOtros','Otros gastos','money'],['comision','¿Hay que llevar comisión?','sino'],['comisionMonto','Importe de la comisión','money'],['dolar','Dólar (para descontar la IA, opcional)','money']]],
   ['👤 Datos de contacto',[['cliNombre','Nombre y apellido','text'],['cliTel','Teléfono','text'],['cliMail','Email','email']]],
   ['🎉 Datos del evento',[['tipo','Tipo de evento','text'],['invitados','Cantidad estimada de invitados','text']]],
   ['📍 Lugar del evento',[['salon','Nombre del salón o espacio','text'],['direccion','Dirección completa','text'],['maps','Link de Google Maps','text'],['zona','Zona / Localidad','text']]],
@@ -3569,6 +3570,9 @@ var GSECS=[
   ['📸 Servicio contratado',[['servicio','Tipo de cabina o servicio','text'],['horario','Horario de funcionamiento','text'],['horas','Cantidad de horas contratadas','text']]]];
 var GMONEY={};GSECS.forEach(function(s){s[1].forEach(function(f){if(f[2]==='money')GMONEY[f[0]]=1})});
 function gNum(v){var t=String(v||'').replace(/[^0-9,.-]/g,'');if(/,\d{1,2}$/.test(t))t=t.replace(/\./g,'').replace(',','.');else t=t.replace(/[.,]/g,'');var n=parseFloat(t);return isNaN(n)?0:n}
+/* nombre para el equipo: el interno (del calendario) y si no, el título */
+function evNom(e){return (e&&(e.internal||e.name))||''}
+function gCom(g){return g.comision==='No'?0:gNum(g.comisionMonto)}
 function gPes(n){return (n<0?'-$ ':'$ ')+Math.abs(Math.round(n)).toLocaleString('es-AR')}
 function gestPrep(){
   var id=(A.editing&&A.editing.id)||'';
@@ -3591,7 +3595,7 @@ function gestCalc(g,S){
   var total=gNum(g.total)+gNum(g.traslado)+gNum(g.extra),cob=gNum(g.sena)+gNum(g.pagado);
   var imp=S&&S.prints!==undefined?S.prints*HOJA_COST:0;
   var usd=S&&S.costImg?S.gen*S.costImg:0,ia=usd*gNum(g.dolar);
-  var gastos=gNum(g.opPago)+gNum(g.gTraslado)+gNum(g.gOtros)+imp+ia;
+  var gastos=gCom(g)+gNum(g.opPago)+gNum(g.gTraslado)+gNum(g.gOtros)+imp+ia;
   return {total:total,cob:cob,debe:total-cob,imp:imp,usd:usd,ia:ia,gastos:gastos,gan:total-gastos};
 }
 function gestCard(g,S){
@@ -3600,6 +3604,7 @@ function gestCard(g,S){
   return '<div class="card" style="margin:0;padding:6px 16px">'+
     (g.operadores?line('Operadores',esc(g.operadores)):'')+
     (gNum(g.extra)?line('Extras'+(g.extraDet?' <small>'+esc(g.extraDet)+'</small>':''),gPes(gNum(g.extra))):'')+line('Total a cobrar',gPes(c.total))+line('Cobrado',gPes(c.cob))+line(c.debe<0?'Cobrado de más':'Deben',gPes(Math.abs(c.debe)))+
+    (g.comision==='Sí'||gCom(g)?line('Comisión a llevar',gCom(g)?gPes(gCom(g)):'sin importe'):'')+
     line('Gastos <small>'+[c.imp?'impresión '+gPes(c.imp):'',c.ia?'IA '+gPes(c.ia):''].filter(Boolean).join(' · ')+'</small>',gPes(c.gastos))+
     line('<b>Ganancia aproximada</b>','<span style="font-size:20px">'+gPes(c.gan)+'</span>')+'</div>'+
     (c.usd&&!c.ia?'<p class="muted" style="margin:6px 0 0">Falta descontar la IA (US$ '+c.usd.toFixed(2).replace('.',',')+'): cargá el dólar en Gestión.</p>':'');
@@ -3661,8 +3666,8 @@ function finMonths(){
   var keyOf=function(d){var x=d?new Date(d):null;return x&&!isNaN(x)?mesKey(x):''};
   A.events.forEach(function(e){
     seen[e.id]=1;var k=keyOf(e.date),x=F.eventos[e.id];
-    if(!x){mes(k).sin.push({id:e.id,name:e.name});return}
-    finAdd(mes(k),e.id,e.name,x,false,F.costImg);
+    if(!x){mes(k).sin.push({id:e.id,name:evNom(e)});return}
+    finAdd(mes(k),e.id,evNom(e),x,false,F.costImg);
   });
   Object.keys(F.eventos).forEach(function(id){if(!seen[id]){var x=F.eventos[id];finAdd(mes(keyOf(x.date)),id,x.name,x,true,F.costImg)}});
   F.gastos.forEach(function(g){var m=mes(g.mes);m.gastos.push(g);m.ggen+=g.monto});
@@ -3922,7 +3927,7 @@ function viewSettings(){
     '<p class="muted">Link del panel: '+esc(s.base)+'</p></div></div>';
 }
 /* panel del evento en vivo: lo que hace falta mirar y tocar durante la fiesta */
-function viewLive(){if(isOp())return '<h2 style="margin:0 0 12px">'+esc(A.editing.name||'')+'</h2><div id="f_op" style="margin-bottom:14px"></div><div id="live">'+liveHtml()+'</div>';return '<h2 style="margin:0 0 12px">'+esc(A.editing.name||'')+'</h2><div id="live">'+liveHtml()+'</div><h3 class="sech">💼 Gestión</h3><div id="f_gsum"></div><h3 class="sech">📊 Resumen</h3><div id="f_res" class="notouch"></div>'}
+function viewLive(){if(isOp())return '<h2 style="margin:0 0 12px">'+esc(evNom(A.editing))+'</h2><div id="f_op" style="margin-bottom:14px"></div><div id="live">'+liveHtml()+'</div>';return '<h2 style="margin:0 0 12px">'+esc(evNom(A.editing))+'</h2><div id="live">'+liveHtml()+'</div><h3 class="sech">💼 Gestión</h3><div id="f_gsum"></div><h3 class="sech">📊 Resumen</h3><div id="f_res" class="notouch"></div>'}
 function liveHtml(){
   var L=A.live,S=L.sum,l=L.list;
   var tile=function(n,t){return '<div class="card ltile"><b>'+n+'</b><span class="muted">'+t+'</span></div>'};
@@ -3980,7 +3985,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='4ba991ba95c1';
+var BUILD='2fcc84189fd2';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
@@ -4028,7 +4033,7 @@ function adminAct(act,id,btn){
   }else if(act==='del'){
     var dv=document.createElement('div');
     dv.style.cssText='position:fixed;inset:0;background:#000d;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
-    dv.innerHTML='<div class="card" style="max-width:380px;width:100%;text-align:center"><h3 style="margin-top:0">Eliminar evento</h3><p>Vas a eliminar <b>'+esc(ev.name)+'</b>. Va a la papelera de Drive.</p><p class="muted">Para confirmar, escribí la palabra <b>eliminar</b>.</p><input type="text" id="delw" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="eliminar" style="text-align:center"><div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm danger" id="delok" disabled>Eliminar</button><button class="btn sm ghost" id="delno">Cancelar</button></div></div>';
+    dv.innerHTML='<div class="card" style="max-width:380px;width:100%;text-align:center"><h3 style="margin-top:0">Eliminar evento</h3><p>Vas a eliminar <b>'+esc(evNom(ev))+'</b>. Va a la papelera de Drive.</p><p class="muted">Para confirmar, escribí la palabra <b>eliminar</b>.</p><input type="text" id="delw" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="eliminar" style="text-align:center"><div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm danger" id="delok" disabled>Eliminar</button><button class="btn sm ghost" id="delno">Cancelar</button></div></div>';
     document.body.appendChild(dv);
     var dw=dv.querySelector('#delw'),dok=dv.querySelector('#delok');
     dw.oninput=function(){dok.disabled=dw.value.trim().toLowerCase()!=='eliminar'};
@@ -4206,7 +4211,7 @@ function bindForm(){
     if(!name){$('#f_err').innerHTML='<div class="err">Poné un nombre para el evento</div>';return}
     if($('#f_aion').checked&&!styles.length){$('#f_err').innerHTML='<div class="err">Con la IA activada elegí al menos un estilo (pestaña IA)</div>';return}
     if(!dtValid()){$('#f_err').innerHTML='<div class="err">Revisá la fecha (DD/MM/AAAA) y la hora (HH:MM, 24 hs) en la pestaña Evento</div>';return}
-    var d={name:name,date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
+    var d={name:name,internal:$('#f_internal').value.trim(),date:localToIso($('#f_date').value),end:localToIso($('#f_end').value),place:$('#f_place').value,welcome:$('#f_welcome').value,styles:styles,
       sig1:$('#f_sig1').value.trim(),sig2:$('#f_sig2').value.trim(),sigColor:$('#f_sigcol').value,sigOn:$('#f_sigon').checked,printOn:$('#f_printon').checked,prnRemote:$('#f_prnremote').checked,qrOn:$('#f_qron').checked,redoOn:$('#f_redo').checked,goText:$('#f_gotext').value.trim(),txt:txCollect(),aiQueue:$('#f_aiq').checked,albBtn:$('#f_albbtn').checked,miniBg:$('#f_minibg').checked,cab1Name:$('#f_ncab')?A.cab1:undefined,dlOn:$('#f_dlon').checked,endSecs:+$('#f_endsecs').value,sigFont:$('#f_sigfont').value,pbLayout:layoutVal(),frameSize:$('#f_layout').value==='half'?'half':'free',frameTwin:$('#f_twin')?$('#f_twin').checked:true,frameSlotV:(A.fs&&A.fs.v)||null,frameSlotH:(A.fs&&A.fs.h)||null,aiOn:$('#f_aion').checked,aiPrompt:$('#f_aiprompt').value.trim(),askEmail:$('#f_email').checked,mailFrom:$('#f_mfrom').value.trim(),mailSubject:$('#f_msubj').value.trim(),mailTitle:$('#f_mtitle').value.trim(),mailBody:$('#f_mbody').value.trim(),mailBtn:$('#f_mbtn').value.trim(),mailFooter:$('#f_mfoot').value.trim(),makeVideo:$('#f_video').checked,addToCalendar:$('#f_cal').checked,pbGap:+$('#f_pbgap').value,pbShow:+$('#f_pbshow').value,pbCopies:+$('#f_pbcopies').value,pbAuto:$('#f_pbauto').checked,pbSlots:PBE.slots,gal:$('#g_on')?galRead():undefined,camfx:($('#cx_on')?JSON.parse(JSON.stringify(cfxState())):undefined)};
     var cur=A.editing||{},isCab=!!cur.cabinOf,cabs=isCab?null:A.cabs||[];
     if(cabs){var gone=(cur.cabins||[]).filter(function(c){return !cabs.some(function(x){return x.id===c.id})});
