@@ -3578,6 +3578,21 @@ function gestPrep(){
   var id=(A.editing&&A.editing.id)||'';
   if(!A.gest||A.gest.id!==id||!A.gest.dirty)A.gest={id:id,data:(A.gest&&A.gest.id===id&&A.gest.data)||{},ready:!id||!!(A.gest&&A.gest.id===id&&A.gest.ready),dirty:false,sum:(A.gest&&A.gest.id===id&&A.gest.sum)||null};
 }
+/* varios operadores: una fila por cada uno. operadores (nombres) y opPago (suma) siguen siendo lo que usa el resto */
+function opsList(d){
+  var l=[];try{l=JSON.parse(d.opLista||'[]')}catch(e){}
+  var names=function(a){return a.map(function(x){return x[0]}).filter(Boolean).join(', ')};
+  if(!Array.isArray(l)||!l.length||names(l)!==(d.operadores||''))l=String(d.operadores||'').split(/\s*[,;\/+]\s*|\s+y\s+/).filter(Boolean).map(function(n,i){return [n,i?'':(d.opPago||'')]});
+  if(!l.length)l=[['',d.opPago||'']];
+  return l;
+}
+function opRow(x){return '<div class="g_oprow" style="display:flex;gap:8px;margin-top:8px"><input type="text" class="g_opn" placeholder="Nombre" aria-label="Nombre del operador" maxlength="60" value="'+esc(x[0]||'')+'" style="flex:3;min-width:0"><input type="text" class="g_opp" inputmode="numeric" placeholder="Pago $" aria-label="Pago al operador" maxlength="20" value="'+esc(x[1]||'')+'" style="flex:2;min-width:0"><button type="button" class="btn sm ghost g_opdel" aria-label="Quitar operador">✕</button></div>'}
+function opsSec(){var d=(A.gest&&A.gest.data)||{};return '<h3 style="margin:18px 0 0">'+GSECS[0][0]+'</h3><div id="g_ops">'+opsList(d).map(opRow).join('')+'</div><button type="button" class="btn sm ghost" id="g_opadd" style="margin-top:8px">＋ Agregar operador</button>'}
+function opsRead(){
+  var l=$$('#g_ops .g_oprow').map(function(r){return [r.querySelector('.g_opn').value.trim(),r.querySelector('.g_opp').value.trim()]}).filter(function(x){return x[0]||x[1]});
+  var sum=l.reduce(function(a,x){return a+gNum(x[1])},0);
+  gestSet('operadores',l.map(function(x){return x[0]}).filter(Boolean).join(', '));gestSet('opPago',sum?gPes(sum):'');gestSet('opLista',l.length?JSON.stringify(l):'');gestCalcPaint();
+}
 function gestPane(){
   var d=(A.gest&&A.gest.data)||{};
   var inp=function(f){
@@ -3587,7 +3602,8 @@ function gestPane(){
   };
   var sec=function(s){return '<h3 style="margin:18px 0 0">'+s[0]+'</h3><div class="grid g2">'+s[1].map(function(f){return '<div><label class="f">'+f[1]+'</label>'+inp(f)+'</div>'}).join('')+'</div>'};
   return '<p class="muted" style="margin:0">Solo se ve con el PIN: ni la cabina ni los invitados reciben estos datos.</p><div id="g_err"></div><fieldset id="g_fs" style="border:0;padding:0;margin:0;min-width:0"'+(A.gest.ready?'':' disabled')+'>'+
-    sec(GSECS[0])+'<div id="g_calc" style="margin-top:14px"></div>'+
+    opsSec()+'<div id="g_calc" style="margin-top:14px"></div>'+
+    '<div id="g_det" style="'+(d.calDetalles?'':'display:none')+'"><h3 style="margin:18px 0 6px">📅 Detalles del calendario</h3><textarea class="f_g" data-g="calDetalles" rows="10" readonly>'+esc(d.calDetalles||'')+'</textarea></div>'+
     '<h3 style="margin:18px 0 6px">📋 Pegar datos de WhatsApp</h3><textarea id="g_paste" rows="4" placeholder="Pegá acá el mensaje completo del cliente"></textarea><button type="button" class="btn sm ghost" id="g_fill" style="margin-top:8px">Completar los campos</button>'+
     GSECS.slice(1).map(sec).join('')+'</fieldset>';
 }
@@ -3612,7 +3628,7 @@ function gestCard(g,S){
 function gestCalcPaint(){var b=$('#g_calc');if(b&&A.gest)b.innerHTML=gestCard(A.gest.data,A.gest.sum)}
 function gestSumPaint(){var b=$('#f_gsum');if(!b||!A.gest)return;if(!A.gest.ready){b.innerHTML='<p class="muted">Cargando…</p>';return}var S=A.summary&&!A.summary.loading?A.summary:null;b.innerHTML=gestCard(A.gest.data,S)}
 function gestSet(k,v){A.gest.data[k]=v;A.gest.dirty=true}
-function gestFill(){$$('.f_g').forEach(function(i){var v=A.gest.data[i.getAttribute('data-g')]||'';if(i.tagName==='SELECT'&&v&&!Array.prototype.some.call(i.options,function(o){return o.value===v}))i.add(new Option(v,v));i.value=v})}
+function gestFill(){var ob=$('#g_ops');if(ob)ob.innerHTML=opsList(A.gest.data).map(opRow).join('');var gd=$('#g_det');if(gd)gd.style.display=A.gest.data.calDetalles?'':'none';$$('.f_g').forEach(function(i){var v=A.gest.data[i.getAttribute('data-g')]||'';if(i.tagName==='SELECT'&&v&&!Array.prototype.some.call(i.options,function(o){return o.value===v}))i.add(new Option(v,v));i.value=v})}
 function gestLoad(id){
   if(!id)return;
   if(!A.gest||A.gest.id!==id)A.gest={id:id,data:{},ready:false,dirty:false,sum:null};
@@ -3721,10 +3737,13 @@ function finPaint(){
 /* lee el mensaje que manda el cliente por WhatsApp ("Etiqueta: valor") */
 var GLAB=[['cliNombre',/^nombre y apellido/],['cliTel',/^tel[eé]fono/],['cliMail',/^e-?mail|^correo/],['fecha',/^fecha del evento|^fecha$/],['tipo',/^tipo de evento/],['invitados',/^cantidad estimada|^cantidad de invitados/],['salon',/^nombre del sal[oó]n/],['direccion',/^direcci[oó]n/],['maps',/^link de google|^link$/],['zona',/^zona/],['seguro',/seguro con cl[aá]usula|^.el sal[oó]n solicita/],['razon',/^raz[oó]n social/],['cuit',/^cuit/],['servicio',/^tipo de cabina|^servicio$/],['horario',/^horario/],['horas',/^cantidad de horas/],['total',/^costo total/],['extraDet',/^extras?$/],['traslado',/^costo de traslado/],['sena',/^se[nñ]a/],['senaMedio',/^medio de pago/],['operadores',/^operador/]];
 function gestParse(txt){
-  var out={},cur=null;
+  var out={},cur=null,paid=0,all=false;
   String(txt||'').split(/\r?\n/).forEach(function(raw){
     var l=raw.replace(/^[\s*_>•\-]*(\[[^\]]*\][^:]*:\s*)?/,'').replace(/[*_]/g,'').replace(/^[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ¿+$]+/,'').trim();
     if(!l)return;
+    if(/^(?:ya\s+)?(?:pag[oó]|abon[oó])\s*:?\s*todo(?![a-z])/i.test(l)){all=true;return}
+    var pg=/^(?:ya\s+)?(?:pag[oó]|abon[oó]|transfiri[oó]|se[ñn][oó])\s*:?\s*(?:\$\s*)?(\d{1,3}(?:\.\d{3})+|\d{5,})(?![\d.]*\d)/i.exec(l);
+    if(pg){if(!paid)paid=Number(pg[1].replace(/\./g,''));cur=null;return}
     var i=l.indexOf(':'),head=(i<0?l:l.slice(0,i)).toLowerCase().replace(/^¿/,'').replace(/\(.*?\)/g,'').trim(),val=i<0?'':l.slice(i+1).trim();
     var lab=GLAB.filter(function(g){return g[1].test(head)})[0];
     if(lab&&(i>=0||lab[0]==='seguro')){cur=lab[0];if(cur==='seguro'&&i<0){var q=l.split('?')[1]||'';val=q.trim()}if(val)out[cur]=val;return}
@@ -3732,6 +3751,7 @@ function gestParse(txt){
     if(cur&&!out[cur])out[cur]=l;
   });
   if(out.seguro){var sg=out.seguro.toLowerCase().replace(/s[ií]\s*\/\s*no/,'').trim();if(/^s[ií](\b|$|[^a-z])/.test(sg))out.seguro='Sí';else if(/^no\b/.test(sg))out.seguro='No';else delete out.seguro}
+  if(all&&out.total)out.sena=String(gNum(out.total)+gNum(out.traslado));else if(paid>=10000)out.sena=String(paid);
   return out;
 }
 function gestPaste(){
@@ -3750,9 +3770,15 @@ function gestPaste(){
 function gestBind(){
   var fs=$('#g_fs');if(!fs)return;
   fs.addEventListener('input',gestOn);fs.addEventListener('change',gestOn);
-  function gestOn(ev){var i=ev.target;if(!i.classList.contains('f_g'))return;gestSet(i.getAttribute('data-g'),i.value);gestCalcPaint()}
+  function gestOn(ev){var i=ev.target;if(i.classList.contains('g_opn')||i.classList.contains('g_opp')){opsRead();return}if(!i.classList.contains('f_g'))return;gestSet(i.getAttribute('data-g'),i.value);gestCalcPaint()}
   fs.addEventListener('focusout',function(ev){var i=ev.target,k=i.getAttribute&&i.getAttribute('data-g');if(k&&GMONEY[k]&&gNum(i.value)){i.value=gPes(gNum(i.value));A.gest.data[k]=i.value}});
   $('#g_fill').onclick=gestPaste;
+  fs.addEventListener('focusout',function(ev){var i=ev.target;if(i.classList.contains('g_opp')&&gNum(i.value)){i.value=gPes(gNum(i.value));opsRead()}});
+  fs.addEventListener('click',function(ev){
+    var t=ev.target;
+    if(t.id==='g_opadd'){$('#g_ops').insertAdjacentHTML('beforeend',opRow(['','']));$('#g_ops').lastChild.querySelector('.g_opn').focus();return}
+    if(t.classList.contains('g_opdel')){t.parentNode.remove();if(!$('#g_ops .g_oprow'))$('#g_ops').innerHTML=opRow(['','']);opsRead()}
+  });
   gestCalcPaint();
   if(A.gest.id)gestLoad(A.gest.id);
 }
@@ -3985,7 +4011,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='2fcc84189fd2';
+var BUILD='fc70ca9c612c';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
