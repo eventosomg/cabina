@@ -2405,7 +2405,7 @@ function prnDoc(u,n,fit,tr,eg){
 }
 /* ---- impresion directa: OMG Cabina.exe (Windows) recibe la hoja y la manda a la impresora sin ningun cartel.
    El programa abre la app con ?pc=1; en los demas equipos no se busca nada ---- */
-var APP_FECHA='31/12 09:29',PC_VER=7,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
+var APP_FECHA='31/12 10:00',PC_VER=7,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
 try{if(/[?&]pc=1\b/.test(location.search))localStorage.setItem('omg_pc','1')}catch(e){}
 function pcHas(){if(PC.flag)return true;try{return localStorage.getItem('omg_pc')==='1'}catch(e){return false}}
 /* si la marca ?pc=1 no llego, se pregunta directamente si el programa esta abierto en esta compu */
@@ -3096,7 +3096,7 @@ function viewEvents(){
   if(!TABST.e||TABST.e==='x')TABST.e=grp.live.length?'live':(grp.fut.length?'fut':'past');
   var ET=[['live','🔴 Vivo ('+grp.live.length+')'],['fut','📅 Futuros ('+grp.fut.length+')'],['past','✅ Pasados ('+grp.past.length+')']];
   var card=function(e){
-    return '<div class="card"><h3>'+esc(evNom(e))+'</h3>'+(e.internal&&e.internal!==e.name?'<p style="margin:-4px 0 6px">🎉 '+esc(e.name)+'</p>':'')+'<p class="muted">'+esc(fmtDate(e.date))+(e.place?' · '+esc(e.place):'')+'</p>'+
+    return '<div class="card"><h3>'+esc(evNom(e))+'</h3>'+(e.internal&&e.internal!==e.name?'<p style="margin:-4px 0 6px">🎉 '+esc(e.name)+'</p>':'')+'<p class="muted">'+esc(fmtDate(e.date))+(e.place?' · '+esc(e.place):'')+'</p>'+(isOp()?'':'<div data-falta="'+e.id+'"></div>')+
       (e._live?'<button class="btn sm livebtn" data-act="live" data-id="'+e.id+'">📊 Panel en vivo</button>':'')+
       '<div class="evbtns">'+
       '<a class="btn sm" href="'+linkFor('kiosk',e.id)+'" data-kiosk="'+e.id+'" target="_top">📱 Abrir cabina</a>'+
@@ -3130,17 +3130,56 @@ function calRun(force){
     if(r.busy){if(force)toast('Ya se está trayendo el calendario, probá en un momento');return}
     if(r.connected===false){if(force)alert('Todavía no puedo ver el calendario de OMG.\n\nEn Google Calendar, con la cuenta '+r.calendar+': Configuración del calendario → Compartir con determinadas personas → agregar infoeventosomg@gmail.com con “Ver todos los detalles del evento”.');return}
     var n=(r.created||[]).length,u=r.updated||0;
-    if(n||u){toast('Del calendario: '+(n?n+(n===1?' evento nuevo':' eventos nuevos'):'')+(n&&u?' y ':'')+(u?u+(u===1?' actualizado':' actualizados'):''));admRefresh()}
+    if(n||u){FALT.at=0;toast('Del calendario: '+(n?n+(n===1?' evento nuevo':' eventos nuevos'):'')+(n&&u?' y ':'')+(u?u+(u===1?' actualizado':' actualizados'):''));admRefresh()}
     else if(force)toast(r.error?'No pude crear un evento: '+r.error:'No hay eventos nuevos en el calendario');
     if(r.more&&(n||u))setTimeout(function(){if(A.token)calRun(true)},1500);
   }).catch(function(e){CAL.on=false;if(force)toast(e.message)});
+}
+/* avisos: datos que faltan en los eventos de los próximos 30 días (solo admin) */
+var FALT={at:0,on:false,m:null};
+function faltList(e){
+  if(!FALT.m||!e.date)return [];
+  var s=new Date(e.date).getTime(),en=e.end?new Date(e.end).getTime():s+86400000,now=Date.now();
+  if(isNaN(s)||en<now||s>now+30*86400000)return [];
+  var g=FALT.m[e.id]||{},l=[];
+  if(!g.op)l.push('operador');if(!g.dir&&!e.place)l.push('dirección');if(!g.hor&&!e.end)l.push('horario');
+  if(!g.seg)l.push('si el salón pide seguro');else if(g.seg==='Sí'&&!g.aseg)l.push('razón social y CUIT del seguro');
+  return l;
+}
+function faltPaint(){
+  $$('[data-falta]').forEach(function(b){
+    var id=b.getAttribute('data-falta'),e=evById(id),l=e?faltList(e):[];
+    b.innerHTML=l.length?'<button type="button" class="btn sm ghost" style="width:100%;height:auto;padding:10px 14px;line-height:1.35;margin:0 0 10px;white-space:normal;text-align:left;border-color:#ffb020;color:#ffd58a">⚠️ Falta: '+l.join(', ')+'</button>':'';
+    if(l.length)b.firstChild.onclick=function(){adminAct('edit',id);var t=$('.stab[data-pk="gest"]');if(t)t.click()};
+  });
+}
+function faltLoad(){
+  faltPaint();if(isOp()||!A.token||FALT.on||Date.now()-FALT.at<60000)return;
+  FALT.on=true;api('getFaltan',A.token).then(function(m){FALT.on=false;FALT.at=Date.now();FALT.m=m||{};faltPaint()}).catch(function(){FALT.on=false});
+}
+/* copia de seguridad diaria: la hace el servidor la primera vez que entra el administrador en el día */
+var RESP={at:0,on:false,err:''};
+function respRun(force){
+  if(RESP.on)return;RESP.on=true;RESP.err='';RESP.at=Date.now();respPaint();
+  api('respaldo',A.token,!!force).then(function(r){RESP.on=false;if(r&&!r.busy&&A.settings)A.settings.respaldo=r;respPaint();if(force)toast(r&&r.busy?'Ya se está haciendo una copia':'Copia guardada ✔︎')}).catch(function(e){RESP.on=false;RESP.err=e.message;respPaint();if(force)toast('No pude hacer la copia: '+e.message)});
+}
+function respAuto(){
+  if(isOp()||!A.token||!A.settings||RESP.on||Date.now()-RESP.at<1800000)return;
+  var h=new Date(),d=h.getFullYear()+'-'+p2(h.getMonth()+1)+'-'+p2(h.getDate()),r=A.settings.respaldo;
+  if(r&&r.d===d)return;RESP.at=Date.now();setTimeout(function(){if(A.token&&!isOp())respRun(false)},8000);
+}
+function respPaint(){
+  var b=$('#s_resp');if(!b)return;var r=A.settings.respaldo;
+  b.innerHTML=(RESP.on?'<p>⏳ Haciendo la copia…</p>':r?'<p><b>✅ Última copia: '+esc(fmtTs(r.at))+'</b> · '+r.n+' eventos</p>':'<p>Todavía no hay ninguna copia.</p>')+(RESP.err?'<div class="err">La última copia falló: '+esc(RESP.err)+'</div>':'')+
+    '<div class="row"><button type="button" class="btn sm" id="s_respgo"'+(RESP.on?' disabled':'')+'>Hacer una ahora</button>'+(r&&/^https:\/\/drive\.google\.com\//.test(r.url||'')?'<a class="btn sm ghost" href="'+esc(r.url)+'" target="_blank" rel="noopener">📁 Ver en Drive</a>':'')+'</div>';
+  $('#s_respgo').onclick=function(){respRun(true)};
 }
 /* cierra OMG Cabina.exe (en modo kiosco no hay ventana para cerrar) */
 document.addEventListener('click',function(e){
   if(!e.target.closest||!e.target.closest('#closeapp'))return;
   fetch(PC.url+'/salir',{method:'POST'}).then(function(r){if(!r.ok)throw 0;toast('Cerrando…')}).catch(function(){toast('No pude cerrar: este .exe es anterior al botón. Descargá el nuevo o reiniciá la compu.',9000)});
 });
-var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['ipad','📱 iPad']];
+var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['resp','💾 Copias'],['ipad','📱 iPad']];
 var FORM_TABS=[['datos','📝 Evento'],['gest','💼 Gestión'],['cam','📷 Cámara'],['foto','🎨 Diseño'],['pant','📱 Pantalla'],['ai','✨ IA'],['entrega','🖨️ Envío'],['gal','🖼️ Galería']];
 /* campos de texto y vista previa de cada momento (Editar > Pantalla) */
 function txGroup(m){return TXT.filter(function(g){return g[0]===m})[0][2]}
@@ -3699,7 +3738,7 @@ function gestLoad(id){
 }
 function gestSave(id){
   var G=A.gest;if(!G||!G.dirty||!G.ready||(G.id&&G.id!==id))return null;
-  return api('saveGestion',A.token,id,G.data).then(function(r){G.id=id;G.data=r;G.dirty=false}).catch(function(e){toast('El evento se guardó, pero Gestión no: '+e.message);G.id=id});
+  return api('saveGestion',A.token,id,G.data).then(function(r){G.id=id;G.data=r;G.dirty=false;FALT.at=0;if(FALT.m)faltLoad()}).catch(function(e){toast('El evento se guardó, pero Gestión no: '+e.message);G.id=id});
 }
 /* ---------- Operadores: datos del evento, sin la parte economica ---------- */
 function opCard(ev,d){
@@ -4021,6 +4060,7 @@ function viewSettings(){
     '<input type="file" id="s_logo" accept="image/*"> '+(s.hasLogo?'<span class="muted">Ya hay un logo cargado</span>':'')+'</div>'+
     '<div class="card" style="margin-top:14px"><h3>PIN de operadores</h3><p class="muted">Con este PIN se ven los eventos, sus datos, la cabina y el panel. No se ve Gestión, Finanzas ni Ajustes, y no se puede editar ni borrar.</p><p><b>'+(s.hasOpPin?'✅ Activado':'Todavía no está creado')+'</b></p><input type="password" id="s_oppin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN de operadores (4 números)"><p class="muted" style="margin:8px 0 0;font-size:13px">Al crearlo o cambiarlo hay que volver a poner un PIN en cada tablet o compu que se use como cabina.</p><div class="row" style="margin-top:10px"><button class="btn" type="button" id="s_opsave">Guardar PIN de operadores</button>'+(s.hasOpPin?'<button class="btn ghost" type="button" id="s_opdel">Quitar</button>':'')+'</div></div>'+
     '<div class="card" style="margin-top:14px"><h3>Cambiar PIN (administrador)</h3><input type="password" id="s_pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Nuevo PIN (4 números)"><p class="muted" style="margin:8px 0 0;font-size:13px">Al cambiarlo hay que volver a poner el PIN en cada tablet o compu que se use como cabina.</p><div class="row" style="margin-top:10px"><button class="btn ghost" id="s_pinsave">Cambiar PIN</button></div></div></div>'+
+    paneOpen('s','resp')+'<div class="card"><h3>Copia de seguridad</h3><p class="muted">Se hace sola una vez por día, cuando entrás a la app. Guarda en tu Drive los eventos, Gestión y Finanzas (no las fotos, que ya están en Drive). Quedan las últimas 60. La planilla .csv se abre con Excel o Google Sheets.</p><div id="s_resp"></div></div></div>'+
     paneOpen('s','ipad')+'<div class="card"><h3>Cómo usarlo en el iPad</h3><p class="muted">1) Abrí la cabina desde “Abrir cabina iPad”. 2) Safari → Compartir → Agregar a pantalla de inicio. 3) Ajustes del iPad → Accesibilidad → Acceso guiado, para que los invitados no salgan de la app. Para salir de la cabina: tocá 5 veces el logo.</p>'+
     '<p class="muted">Link del panel: '+esc(s.base)+'</p></div></div>';
 }
@@ -4083,7 +4123,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='bb1218573d1d';
+var BUILD='9d3685b61d50';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
@@ -4104,7 +4144,8 @@ function bindAdmin(){
     $$('.stab[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x===t)});
     $$('.pane[data-pg="'+g+'"]').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-pane')===k)});if(g==='f')formLazy()}});
   var cb=$('#calbtn');if(cb)cb.onclick=function(){calRun(true)};
-  if(A.tab==='events')calAuto();
+  if(A.tab==='events'){calAuto();faltLoad()}
+  respAuto();respPaint();
   var nb=$('#newev');if(nb)nb.onclick=function(){A.editing=null;A.gest=null;A.frameData=undefined;A.frameHData=undefined;A.tab='form';renderAdmin()};
   $$('[data-more]').forEach(function(b){b.onclick=function(){var m=$('#more_'+b.getAttribute('data-more')),o=!m.classList.contains('on');$$('.moremenu').forEach(function(x){x.classList.remove('on')});$$('[data-more]').forEach(function(x){x.setAttribute('aria-expanded','false')});m.classList.toggle('on',o);b.setAttribute('aria-expanded',o)}});
   $$('[data-act]').forEach(function(b){b.onclick=function(){adminAct(b.getAttribute('data-act'),b.getAttribute('data-id'),b)}});
