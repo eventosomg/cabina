@@ -1826,7 +1826,7 @@ function renderAiCam(){
     '<div class="row" style="justify-content:center">'+goBtn('aigo')+(albBtnOn()?'<button class="btn ghost" id="aialb">'+T('album')+'</button>':'')+(noCancel()?'':'<button class="btn ghost" id="aicancel">Cancelar</button>')+'</div></div>';
   var v=$('#aiv'),tok=++PB.run;
   function fail(){if(tok!==PB.run)return;B.noLive=true;pbStopCam();toast('No pude abrir la cámara en vivo: se usa la cámara del dispositivo');B.step='welcome';renderBooth()}
-  camTry(function(){return navigator.mediaDevices.getUserMedia({video:camVC(),audio:false}).catch(function(e){var cp=camPref();if(cp&&cp.id)return navigator.mediaDevices.getUserMedia({video:{facingMode:PB.facing,width:{ideal:1920},height:{ideal:1080}},audio:false});throw e})},function(){return tok===PB.run}).then(function(st){
+  camTry(camAbrir,function(){return tok===PB.run}).then(function(st){
     if(tok!==PB.run||B.step!=='aicam'){st.getTracks().forEach(function(t){t.stop()});return}
     PB.stream=st;v.srcObject=st;
     v.onloadedmetadata=function(){var sg=$('#aistage');if(sg&&v.videoWidth){var r=v.videoWidth/v.videoHeight;sg.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;sg.style.width=Math.min(window.innerWidth*0.94,window.innerHeight*0.70*r)+'px'}var hn=$('#aihint');if(hn)hn.textContent=txOf(B.ev.txt,'cam_hint');aiFrameSet();aiFit()};
@@ -2053,8 +2053,10 @@ function camPref(){
   return null;
 }
 function camFace(){var cp=camPref();if(cp)PB.facing=cp.mirror!==false?'user':'environment'}
+/* Full HD; si asi la camara llega negra, se vuelve a pedir en su tamaño normal (como en el editor) */
+function camTam(){return NG.lo>1?{}:NG.lo?{width:{ideal:1280},height:{ideal:720}}:{width:{ideal:1920},height:{ideal:1080}}}
 function camVC(){
-  var vc={width:{ideal:1920},height:{ideal:1080}},cp=camPref();
+  var vc=camTam(),cp=camPref();
   if(cp&&cp.id)vc.deviceId={exact:cp.id};else vc.facingMode=PB.facing;
   return vc;
 }
@@ -2176,6 +2178,50 @@ function camTry(ask,alive){
     ask().then(ok,function(e){PB.camErr=e;n++;if(camDenied(e)||n>=4||!alive()){no(e);return}setTimeout(function(){if(alive())go();else no(e)},900*n)});
   })()});
 }
+/* abre la camara elegida; si su codigo cambio la busca por nombre, y recien despues usa la automatica */
+function camAbrir(){
+  var g=function(v){return navigator.mediaDevices.getUserMedia({video:v,audio:false})},cp=camPref();
+  return g(camVC()).catch(function(e){
+    if(!cp||!cp.id||camDenied(e))throw e;
+    return navigator.mediaDevices.enumerateDevices().then(function(l){
+      var d=cp.label?l.filter(function(x){return x.kind==='videoinput'&&x.label===cp.label&&x.deviceId!==cp.id})[0]:null,v=camTam();
+      if(d){try{localStorage.setItem('omg_cam',JSON.stringify({id:d.deviceId,label:d.label,mirror:cp.mirror!==false}))}catch(x){}v.deviceId={exact:d.deviceId}}
+      else v.facingMode=PB.facing;
+      return g(v);
+    });
+  });
+}
+/* camara negra: primero reintenta en HD y en tamaño normal; si sigue, ofrece elegir otra en el momento */
+var NG={lo:0,n:0,off:false};
+function camNegra(v){
+  if(!v||!v.videoWidth)return true;
+  var c=mk(32,18),x=c.getContext('2d'),d,m=0,i;
+  try{x.drawImage(v,0,0,32,18);d=x.getImageData(0,0,32,18).data}catch(e){return false}
+  for(i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);
+  return m<14;
+}
+function camNegraMira(v){
+  var b=$('#camneg');
+  if(!camNegra(v)){NG.n=0;if(b)b.remove();return}
+  if(++NG.n<2||b||NG.off)return;
+  NG.n=0;
+  if(NG.lo<2){NG.lo++;pbStopCam();renderBooth();return}
+  camElegir(PB.stream);
+}
+function camElegir(st){
+  var tr=st&&st.getVideoTracks()[0],act=tr?tr.label:'',d=document.createElement('div');d.id='camneg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Elegir cámara');
+  d.style.cssText='position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);max-height:86vh;overflow:auto;background:#1b0f36;border:1px solid #ffffff44;border-radius:18px;padding:18px;text-align:center';
+  d.innerHTML='<h3 style="margin:0 0 6px">📷 La cámara se ve negra</h3><p class="muted" style="margin:0 0 12px">'+(act?'Estoy usando: '+esc(act)+'. ':'')+'Fijate que esté prendida y sin la tapa, o elegí otra:</p><div id="camnegl"></div><button type="button" class="btn sm ghost" id="camnegx">Cerrar</button>';
+  document.body.appendChild(d);d.querySelector('#camnegx').onclick=function(){NG.off=true;d.remove()};
+  navigator.mediaDevices.enumerateDevices().then(function(l){
+    var box=d.querySelector('#camnegl');
+    l.filter(function(x){return x.kind==='videoinput'}).forEach(function(x,i){
+      var b=document.createElement('button');b.type='button';b.className='btn sm';b.style.cssText='width:100%;margin:0 0 8px;white-space:normal;height:auto';b.textContent=x.label||('Cámara '+(i+1));
+      b.onclick=function(){try{localStorage.setItem('omg_cam',JSON.stringify({id:x.deviceId,label:x.label||'',mirror:!/back|rear|trasera|posterior|environment/i.test(x.label||'')}))}catch(e){}NG.lo=0;NG.n=0;d.remove();camFace();pbStopCam();renderBooth()};
+      box.appendChild(b);
+    });
+  });
+}
 /* guardian de la cabina: pantalla siempre prendida y camara viva entre invitados */
 var KW={lock:null,t:-1,still:0,probe:0};
 function keepAwake(){
@@ -2192,7 +2238,8 @@ function camGuard(){
     var tr=PB.stream.getVideoTracks()[0],dead=!tr||tr.readyState==='ended';
     if(v.currentTime===KW.t){KW.still++;if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}}else KW.still=0;
     KW.t=v.currentTime;
-    if(dead||KW.still>=3){KW.still=0;KW.t=-1;pbStopCam();renderBooth()}
+    if(dead||KW.still>=3){KW.still=0;KW.t=-1;if(!$('#camneg')){pbStopCam();renderBooth();return}}
+    camNegraMira(v);
     return;
   }
   /* quedo en modo "camara del dispositivo" por una falla: se sigue buscando la camara y vuelve sola */
@@ -2209,12 +2256,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden){KW.
 function pbOpenCam(){
   var v=$('#pbv'),tok=++PB.run;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){pbFallback();return}
-  function ask(useDev){
-    var vc=camVC();
-    if(!useDev)vc={width:vc.width,height:vc.height,facingMode:PB.facing};
-    return navigator.mediaDevices.getUserMedia({video:vc,audio:false});
-  }
-  camTry(function(){return ask(true).catch(function(e){var cp=camPref();if(cp&&cp.id)return ask(false);throw e})},function(){return tok===PB.run}).then(function(s){
+  camTry(camAbrir,function(){return tok===PB.run}).then(function(s){
     if(tok!==PB.run||B.step!=='pbcam'){s.getTracks().forEach(function(t){t.stop()});return}
     PB.stream=s;v.srcObject=s;var p=v.play();if(p&&p.catch)p.catch(function(){});
   }).catch(function(){if(tok===PB.run)pbFallback()});
@@ -2405,36 +2447,36 @@ function prnDoc(u,n,fit,tr,eg){
 }
 /* ---- impresion directa: OMG Cabina.exe (Windows) recibe la hoja y la manda a la impresora sin ningun cartel.
    El programa abre la app con ?pc=1; en los demas equipos no se busca nada ---- */
-var APP_FECHA='01/01 11:47',PC_VER=7,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
+var APP_FECHA='01/01 12:12',PC_VER=7,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
 try{if(/[?&]pc=1\b/.test(location.search))localStorage.setItem('omg_pc','1')}catch(e){}
 /* el programa v7 solo atiende a eventosomg.github.io: desde app.eventosomg.com se le habla con una pagina puente de esa direccion */
-var PB={url:'https://eventosomg.github.io/puente/',org:'https://eventosomg.github.io',f:null,ok:null,n:0,w:{}};
+var PUENTE={url:'https://eventosomg.github.io/puente/',org:'https://eventosomg.github.io',f:null,ok:null,n:0,w:{}};
 window.addEventListener('message',function(e){
-  var d=e.data;if(!PB.f||e.origin!==PB.org||e.source!==PB.f.contentWindow||!d||d.omg!==1)return;
-  if(d.listo){if(PB.si)PB.si(true);return}
-  var w=PB.w[d.id];if(!w)return;delete PB.w[d.id];
+  var d=e.data;if(!PUENTE.f||e.origin!==PUENTE.org||e.source!==PUENTE.f.contentWindow||!d||d.omg!==1)return;
+  if(d.listo){if(PUENTE.si)PUENTE.si(true);return}
+  var w=PUENTE.w[d.id];if(!w)return;delete PUENTE.w[d.id];
   if(d.error)w[1](new TypeError('No pude hablar con el programa de impresión'));
   else w[0]({ok:d.status>=200&&d.status<300,status:d.status,json:function(){try{return Promise.resolve(JSON.parse(d.texto))}catch(x){return Promise.reject(new Error(d.texto||'Error '+d.status))}}});
 });
 function pbListo(){
-  if(PB.ok)return PB.ok;
-  PB.ok=new Promise(function(si){
-    PB.si=si;var f=document.createElement('iframe');f.src=PB.url;f.title='Impresión';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
+  if(PUENTE.ok)return PUENTE.ok;
+  PUENTE.ok=new Promise(function(si){
+    PUENTE.si=si;var f=document.createElement('iframe');f.src=PUENTE.url;f.title='Impresión';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
     f.setAttribute('allow','local-network-access; local-network; loopback-network');f.style.cssText='position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none;left:-9px;top:0';
-    PB.f=f;document.documentElement.appendChild(f);setTimeout(function(){si(false)},8000);
-  }).then(function(ok){if(!ok){PB.f.remove();PB.f=null;PB.ok=null}return ok});
-  return PB.ok;
+    PUENTE.f=f;document.documentElement.appendChild(f);setTimeout(function(){si(false)},8000);
+  }).then(function(ok){if(!ok){PUENTE.f.remove();PUENTE.f=null;PUENTE.ok=null}return ok});
+  return PUENTE.ok;
 }
 function pcFetch(ruta,o){
   o=o||{};
   if(location.hostname!=='app.eventosomg.com')return fetch(PC.url+ruta,o);
   return pbListo().then(function(ok){
-    if(!ok||!PB.f)return fetch(PC.url+ruta,o);
+    if(!ok||!PUENTE.f)return fetch(PC.url+ruta,o);
     return new Promise(function(si,no){
-      var id=++PB.n,sg=o.signal,cut=function(){delete PB.w[id];no(new Error('El programa de impresión no respondió'))};
+      var id=++PUENTE.n,sg=o.signal,cut=function(){delete PUENTE.w[id];no(new Error('El programa de impresión no respondió'))};
       if(sg&&sg.aborted)return cut();
-      PB.w[id]=[si,no];if(sg)sg.addEventListener('abort',cut,{once:true});
-      PB.f.contentWindow.postMessage({omg:1,id:id,ruta:ruta,met:o.method||'GET',cuerpo:o.body||null},PB.org);
+      PUENTE.w[id]=[si,no];if(sg)sg.addEventListener('abort',cut,{once:true});
+      PUENTE.f.contentWindow.postMessage({omg:1,id:id,ruta:ruta,met:o.method||'GET',cuerpo:o.body||null},PUENTE.org);
     });
   });
 }
@@ -4154,7 +4196,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='4d472425c126';
+var BUILD='bf726d47a13c';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
