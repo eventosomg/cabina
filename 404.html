@@ -23,7 +23,7 @@ var ES_GAL=(function(){
 if(!ES_GAL)(function(){
   var n=0;
   (function go(){
-    fetch(RAIZ+'index.html').then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+    fetch(RAIZ+'index.html',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
       if(t.indexOf('var BUILD=')<0)throw 0;
       document.open();document.write(t);document.close();
     }).catch(function(){n++;setTimeout(go,Math.min(8000,1000*n))});
