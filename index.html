@@ -2405,32 +2405,63 @@ function prnDoc(u,n,fit,tr,eg){
 }
 /* ---- impresion directa: OMG Cabina.exe (Windows) recibe la hoja y la manda a la impresora sin ningun cartel.
    El programa abre la app con ?pc=1; en los demas equipos no se busca nada ---- */
-var APP_FECHA='01/01 01:04',PC_VER=8,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
+var APP_FECHA='01/01 11:47',PC_VER=7,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
 try{if(/[?&]pc=1\b/.test(location.search))localStorage.setItem('omg_pc','1')}catch(e){}
+/* el programa v7 solo atiende a eventosomg.github.io: desde app.eventosomg.com se le habla con una pagina puente de esa direccion */
+var PB={url:'https://eventosomg.github.io/puente/',org:'https://eventosomg.github.io',f:null,ok:null,n:0,w:{}};
+window.addEventListener('message',function(e){
+  var d=e.data;if(!PB.f||e.origin!==PB.org||e.source!==PB.f.contentWindow||!d||d.omg!==1)return;
+  if(d.listo){if(PB.si)PB.si(true);return}
+  var w=PB.w[d.id];if(!w)return;delete PB.w[d.id];
+  if(d.error)w[1](new TypeError('No pude hablar con el programa de impresión'));
+  else w[0]({ok:d.status>=200&&d.status<300,status:d.status,json:function(){try{return Promise.resolve(JSON.parse(d.texto))}catch(x){return Promise.reject(new Error(d.texto||'Error '+d.status))}}});
+});
+function pbListo(){
+  if(PB.ok)return PB.ok;
+  PB.ok=new Promise(function(si){
+    PB.si=si;var f=document.createElement('iframe');f.src=PB.url;f.title='Impresión';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
+    f.setAttribute('allow','local-network-access; local-network; loopback-network');f.style.cssText='position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none;left:-9px;top:0';
+    PB.f=f;document.documentElement.appendChild(f);setTimeout(function(){si(false)},8000);
+  }).then(function(ok){if(!ok){PB.f.remove();PB.f=null;PB.ok=null}return ok});
+  return PB.ok;
+}
+function pcFetch(ruta,o){
+  o=o||{};
+  if(location.hostname!=='app.eventosomg.com')return fetch(PC.url+ruta,o);
+  return pbListo().then(function(ok){
+    if(!ok||!PB.f)return fetch(PC.url+ruta,o);
+    return new Promise(function(si,no){
+      var id=++PB.n,sg=o.signal,cut=function(){delete PB.w[id];no(new Error('El programa de impresión no respondió'))};
+      if(sg&&sg.aborted)return cut();
+      PB.w[id]=[si,no];if(sg)sg.addEventListener('abort',cut,{once:true});
+      PB.f.contentWindow.postMessage({omg:1,id:id,ruta:ruta,met:o.method||'GET',cuerpo:o.body||null},PB.org);
+    });
+  });
+}
 function pcHas(){if(PC.flag)return true;try{return localStorage.getItem('omg_pc')==='1'}catch(e){return false}}
 /* si la marca ?pc=1 no llego, se pregunta directamente si el programa esta abierto en esta compu */
 function pcCanFind(){return !IOS&&!/Android/i.test(navigator.userAgent)}
 function pcFind(){
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},15000);
-  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(!j.ok)return false;PC.flag=true;try{localStorage.setItem('omg_pc','1')}catch(e){}return true}).catch(function(){clearTimeout(tm);return false});
+  return pcFetch('/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(!j.ok)return false;PC.flag=true;try{localStorage.setItem('omg_pc','1')}catch(e){}return true}).catch(function(){clearTimeout(tm);return false});
 }
 /* telon: el programa congela la pantalla mientras Chrome imprime, para que no se vea su ventana */
 function telon(ver){
   if(!pcHas()||!pcSilent()||!(PC.ver>=6))return Promise.resolve();
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},2000);
-  return fetch(PC.url+'/telon?ver='+(ver?1:0),{method:'POST',signal:ac.signal}).then(function(){clearTimeout(tm)},function(){clearTimeout(tm)});
+  return pcFetch('/telon?ver='+(ver?1:0),{method:'POST',signal:ac.signal}).then(function(){clearTimeout(tm)},function(){clearTimeout(tm)});
 }
 /* la impresion directa queda siempre activada en la compu que tiene el programa */
 function pcSilent(){return true}
 function pcCheck(ms){
   if(!pcHas())return Promise.resolve(false);
   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},ms||4000);
-  return fetch(PC.url+'/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.ver=j.version||1;PC.last=j.ultima||'';PC.list=j.impresoras||[];PC.def=j.impresora||'';PC.name=mainPrn()||PC.def;return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
+  return pcFetch('/estado',{signal:ac.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);PC.ver=j.version||1;PC.last=j.ultima||'';PC.list=j.impresoras||[];PC.def=j.impresora||'';PC.name=mainPrn()||PC.def;return !!j.ok}).catch(function(){clearTimeout(tm);PC.name=null;return false});
 }
 function pcPrint(url,n,cab,prn){
   var a=prnAdj(cab),p=prn!==undefined?prn:cab?(rpAll()[cab]||{}).p||'':mainPrn();
   return fetch(url).then(function(r){return r.blob()}).then(function(b){
-    return fetch(PC.url+'/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(cab)+(p?'&p='+encodeURIComponent(p):''),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b,signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(90000):undefined});
+    return pcFetch('/imprimir?n='+n+'&x='+a.x+'&y='+a.y+'&e='+a.e+'&fit='+prnFit(cab)+(p?'&p='+encodeURIComponent(p):''),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg'},body:b,signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(90000):undefined});
   }).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'No se pudo imprimir');PC.last=j.ultima||PC.last});
 }
 /* ---- la compu del photobooth imprime lo que mandan las cabinas remotas (iPad) en la impresora elegida ---- */
@@ -3075,7 +3106,7 @@ function verText(){
   if(!pcHas())return app+'Programa de Windows: '+ult+(pcCanFind()?baja:'');
   if(PC.estado===undefined)return app+'Programa de Windows: buscando…';
   if(!PC.estado)return app+'Programa de Windows: no está abierto ('+ult+')'+baja;
-  return app+(PC.ver>=PC_VER?'Programa de Windows v'+PC.ver+' ✅ es el último':'⚠️ Programa de Windows v'+PC.ver+': '+ult+baja);
+  return app+(PC.ver===8?'⚠️ Tenés la v8, que el antivirus bloquea: cerrala y usá la v7'+baja:PC.ver>=PC_VER?'Programa de Windows v'+PC.ver+' ✅ es el último':'⚠️ Programa de Windows v'+PC.ver+': '+ult+baja);
 }
 function verPaint(){
   var f=$('#verfoot');if(!f)return;f.innerHTML=verText();
@@ -3177,7 +3208,7 @@ function respPaint(){
 /* cierra OMG Cabina.exe (en modo kiosco no hay ventana para cerrar) */
 document.addEventListener('click',function(e){
   if(!e.target.closest||!e.target.closest('#closeapp'))return;
-  fetch(PC.url+'/salir',{method:'POST'}).then(function(r){if(!r.ok)throw 0;toast('Cerrando…')}).catch(function(){toast('No pude cerrar: este .exe es anterior al botón. Descargá el nuevo o reiniciá la compu.',9000)});
+  pcFetch('/salir',{method:'POST'}).then(function(r){if(!r.ok)throw 0;toast('Cerrando…')}).catch(function(){toast('No pude cerrar: este .exe es anterior al botón. Descargá el nuevo o reiniciá la compu.',9000)});
 });
 var SET_TABS=[['openai','🔑 OpenAI'],['marca','🏷️ Logo y PIN'],['resp','💾 Copias'],['ipad','📱 iPad']];
 var FORM_TABS=[['datos','📝 Evento'],['gest','💼 Gestión'],['cam','📷 Cámara'],['foto','🎨 Diseño'],['pant','📱 Pantalla'],['ai','✨ IA'],['entrega','🖨️ Envío'],['gal','🖼️ Galería']];
@@ -4112,7 +4143,7 @@ function checkOpen(ev){
     row('Internet y servidor',navigator.onLine===false?P.resolve(['bad','Este equipo no tiene internet. Las fotos se guardan acá y se suben cuando vuelve.']):api('getEvent',ev.id).then(function(){var s=(Date.now()-t0)/1000;return [s>12?'warn':'ok','Respondió en '+s.toFixed(1).replace('.',',')+' s'+(s>12?' (está lento)':'')]}));
     row('Cámara',!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?P.resolve(['bad','Este navegador no puede usar la cámara']):navigator.mediaDevices.getUserMedia({video:camDev()&&camDev().id?{deviceId:{ideal:camDev().id}}:{facingMode:'user'}}).then(function(s){
       if(dead){s.getTracks().forEach(function(t){t.stop()});return ['na','']}cam=s;var v=d.querySelector('#chkv');v.srcObject=s;v.style.display='block';return ['ok',(s.getVideoTracks()[0]||{}).label||'Funciona']}).catch(function(e){return ['bad',e&&e.name==='NotAllowedError'?'Falta dar permiso a la cámara':'No se pudo abrir la cámara']}));
-    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:PC.ver<PC_VER?['warn','Tenés OMG Cabina.exe v'+PC.ver+' y el último es v'+PC_VER+': bajá el nuevo']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
+    row('Impresora',!pcHas()?P.resolve(['na','Se prueba en la compu, con OMG Cabina.exe']):pcCheck(8000).then(function(ok){var n=mainPrn()||PC.def;return !ok?['bad','No encuentro OMG Cabina.exe abierto']:PC.ver===8?['bad','La v8 la bloquea el antivirus: cerrala y usá la v7']:PC.ver<PC_VER?['warn','Tenés OMG Cabina.exe v'+PC.ver+' y el último es v'+PC_VER+': bajá el nuevo']:n?['ok',n+'. Falta que saques una hoja de prueba para ver papel y tinta.']:['warn','El programa responde, pero no hay impresora elegida']}));
     row('Diseño del marco',P.resolve((strip?ev.hasTira:(ev.hasFrame||ev.hasFrameH))?['ok',strip?'Tira cargada':'Marco cargado']:['warn','Sin diseño cargado'+(strip?' para la tira':'')]));
     row('Inteligencia artificial',!ev.aiOn?P.resolve(['na','Apagada en este evento']):api('probarOpenAI',A.token).then(function(){return ['ok','La clave responde. El saldo no se ve desde acá: miralo en tu cuenta de OpenAI.']}));
     row('Galería y QR',(main.gal&&main.gal.on===false)?P.resolve(['warn','La galería está apagada']):fetch(BOOT.base+'galeria.html?x='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('La página de la galería no abre');return api('publicPhotos',main.id,1)}).then(function(r){return ['ok','Abre bien · '+(r.total||0)+' fotos']}));
@@ -4123,7 +4154,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='119fda809542';
+var BUILD='4d472425c126';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
