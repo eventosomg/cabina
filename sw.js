@@ -1,3 +1,4 @@
+var RAIZ=new URL('./',self.location.href).pathname;
 /* Cabina OMG: abre sin internet. Guarda la pagina, la galeria, la libreria del QR y las tipografias. */
 var V='omg-cab-v2',SHELL=['./index.html','./galeria.html','./omg.png','https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'];
 self.addEventListener('install',function(e){
@@ -14,7 +15,7 @@ self.addEventListener('fetch',function(e){
   var r=e.request;if(r.method!=='GET')return;
   var u=new URL(r.url);
   if(r.mode==='navigate'&&u.origin===self.location.origin){
-    var gal=isGal(u),app=/\/cabina\/(index\.html)?$/.test(u.pathname)&&!gal;
+    var gal=isGal(u),app=(u.pathname===RAIZ||u.pathname===RAIZ+'index.html')&&!gal;
     e.respondWith(fetch(r).then(function(res){
       if(app&&res&&res.ok){var cp=res.clone();caches.open(V).then(function(c){c.put('./index.html',cp)})}
       return res;

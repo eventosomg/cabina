@@ -7,21 +7,23 @@
 <meta name="theme-color" content="#1b0f36">
 <meta property="og:title" content="Fotos del evento · OMG Photobooth">
 <meta property="og:description" content="Mirá y descargá las fotos.">
-<meta property="og:image" content="https://eventosomg.github.io/cabina/omg-icono-512.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/cabina/omg-icono-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/cabina/omg-icono-192.png">
-<link rel="icon" type="image/png" sizes="32x32" href="/cabina/omg-icono-32.png">
+<meta property="og:image" content="https://app.eventosomg.com/omg-icono-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://app.eventosomg.com/omg-icono-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="https://app.eventosomg.com/omg-icono-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="https://app.eventosomg.com/omg-icono-32.png">
 <script>
 /* esta pagina atiende tambien los links /evento/cabina: en ese caso carga la app completa en su lugar */
+/* en app.eventosomg.com la app esta en la raiz; en github.io, dentro de /cabina/ */
+var GH=/\.github\.io$/.test(location.hostname),RAIZ=GH?'/cabina/':'/',PARTES=location.pathname.split('/').filter(Boolean).slice(GH?1:0);
 var ES_GAL=(function(){
-  var p=location.pathname.split('/').filter(Boolean),r=p.slice(1);
+  var r=PARTES;
   if(!r.length||/\.html$/.test(r[0]))return true;
   return (r[1]||'').toLowerCase()==='galeria';
 })();
 if(!ES_GAL)(function(){
   var n=0;
   (function go(){
-    fetch('/cabina/index.html').then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+    fetch(RAIZ+'index.html').then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
       if(t.indexOf('var BUILD=')<0)throw 0;
       document.open();document.write(t);document.close();
     }).catch(function(){n++;setTimeout(go,Math.min(8000,1000*n))});
@@ -83,9 +85,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script>
 if(ES_GAL)(function(){
 'use strict';
-var API='https://script.google.com/macros/s/AKfycbzLbMC-_KExdHjm8GGk6aGknsVMmo1BdFc5zQw8rgYCnotYIcxqLuBZg87oTnk5ITG8/exec',BASE=location.origin+'/cabina/',LOGO='/cabina/omg.png',PAGE=24;
-var q=new URLSearchParams(location.search),parts=location.pathname.split('/').filter(Boolean),ok=/^[A-Za-z0-9_-]{1,40}$/;
-var KEY=(parts[1]&&!/\.html$/.test(parts[1]))?parts[1].toLowerCase():(q.get('s')||q.get('ev')||'');
+var API='https://script.google.com/macros/s/AKfycbzLbMC-_KExdHjm8GGk6aGknsVMmo1BdFc5zQw8rgYCnotYIcxqLuBZg87oTnk5ITG8/exec',BASE=location.origin+RAIZ,LOGO=RAIZ+'omg.png',PAGE=24;
+var q=new URLSearchParams(location.search),ok=/^[A-Za-z0-9_-]{1,40}$/;
+var KEY=(PARTES[0]&&!/\.html$/.test(PARTES[0]))?PARTES[0].toLowerCase():(q.get('s')||q.get('ev')||'');
 if(!ok.test(KEY))KEY='';
 var NODL=q.get('nodl')==='1',WANT=q.get('f')||'';
 var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);

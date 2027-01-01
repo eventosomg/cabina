@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script>if(/[?&]v=gal(&|$)/.test(location.search))location.replace('/cabina/galeria.html'+location.search+location.hash)</script>
+<script>if(/[?&]v=gal(&|$)/.test(location.search))location.replace((location.hostname.indexOf('github.io')>0?'/cabina/':'/')+'galeria.html'+location.search+location.hash)</script>
 <base target="_top">
 <script>if(!/[?&]v=(dl|gal)(&|$)/.test(location.search))document.write('<link href="https://fonts.googleapis.com/css2?family=Caveat&family=Dancing+Script&family=Great+Vibes&family=Allura&family=Sacramento&family=Homemade+Apple&family=Mrs+Saint+Delafield&family=Reenie+Beanie&family=Pacifico&family=Satisfy&family=Kristi&family=Yellowtail&family=Marck+Script&family=Shadows+Into+Light&family=Over+the+Rainbow&family=Nothing+You+Could+Do&family=La+Belle+Aurore&family=Zeyada&family=Rock+Salt&family=Cookie&family=Parisienne&family=Herr+Von+Muellerhoff&family=Meddon&family=Playball&family=Kaushan+Script&family=Courgette&family=Allison&family=Mea+Culpa&family=Whisper&family=Birthstone&family=Square+Peg&family=Ephesis&display=swap" rel="stylesheet">')</script>
 <meta charset="utf-8">
@@ -11,9 +11,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="OMG Cabina">
-<link rel="apple-touch-icon" sizes="180x180" href="/cabina/omg-icono-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/cabina/omg-icono-192.png">
-<link rel="icon" type="image/png" sizes="32x32" href="/cabina/omg-icono-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://app.eventosomg.com/omg-icono-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="https://app.eventosomg.com/omg-icono-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="https://app.eventosomg.com/omg-icono-32.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1728,7 +1728,7 @@ var FONDOS=[
 ['r-navidad','Navidad y Año Nuevo','Fin de año',0,'Playfair Display','Lato','#2d6e4a','#1f5236','#fff1da','#fff1da','16,48,30','12px','#d9b86a','#fff1da','#143523','#d9b86a']];
 /* eventos que ya tenían elegido un fondo viejo */
 var FONDO_VIEJO={'cortina-roja':'r-rojo','cortina-azul':'r-azul','cortina-dorada':'r-dorado',hojas:'r-tropical','hojas-claro':'r-eucalipto',flores:'r-flores',pastel:'r-nubes',globos:'r-globos',confeti:'r-egresados',brillos:'r-dorado',neon:'r-neon',luces:'r-luces',estrellas:'r-espacio',retro:'r-tropical'};
-var FONDO_URL='https://eventosomg.github.io/cabina/fondo-';
+var FONDO_URL=(BOOT.api?BOOT.base:'https://app.eventosomg.com/')+'fondo-';
 function fondoDe(k){k=FONDO_VIEJO[k]||k;return FONDOS.filter(function(x){return x[0]===k})[0]}
 function temaFuentes(f){
   var id='fnt-'+f[0];if(document.getElementById(id))return;
@@ -2405,7 +2405,7 @@ function prnDoc(u,n,fit,tr,eg){
 }
 /* ---- impresion directa: OMG Cabina.exe (Windows) recibe la hoja y la manda a la impresora sin ningun cartel.
    El programa abre la app con ?pc=1; en los demas equipos no se busca nada ---- */
-var APP_FECHA='31/12 10:00',PC_VER=7,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
+var APP_FECHA='01/01 01:04',PC_VER=8,PC={url:'http://127.0.0.1:47615',name:null,bad:false};
 try{if(/[?&]pc=1\b/.test(location.search))localStorage.setItem('omg_pc','1')}catch(e){}
 function pcHas(){if(PC.flag)return true;try{return localStorage.getItem('omg_pc')==='1'}catch(e){return false}}
 /* si la marca ?pc=1 no llego, se pregunta directamente si el programa esta abierto en esta compu */
@@ -4061,8 +4061,8 @@ function viewSettings(){
     '<div class="card" style="margin-top:14px"><h3>PIN de operadores</h3><p class="muted">Con este PIN se ven los eventos, sus datos, la cabina y el panel. No se ve Gestión, Finanzas ni Ajustes, y no se puede editar ni borrar.</p><p><b>'+(s.hasOpPin?'✅ Activado':'Todavía no está creado')+'</b></p><input type="password" id="s_oppin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN de operadores (4 números)"><p class="muted" style="margin:8px 0 0;font-size:13px">Al crearlo o cambiarlo hay que volver a poner un PIN en cada tablet o compu que se use como cabina.</p><div class="row" style="margin-top:10px"><button class="btn" type="button" id="s_opsave">Guardar PIN de operadores</button>'+(s.hasOpPin?'<button class="btn ghost" type="button" id="s_opdel">Quitar</button>':'')+'</div></div>'+
     '<div class="card" style="margin-top:14px"><h3>Cambiar PIN (administrador)</h3><input type="password" id="s_pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Nuevo PIN (4 números)"><p class="muted" style="margin:8px 0 0;font-size:13px">Al cambiarlo hay que volver a poner el PIN en cada tablet o compu que se use como cabina.</p><div class="row" style="margin-top:10px"><button class="btn ghost" id="s_pinsave">Cambiar PIN</button></div></div></div>'+
     paneOpen('s','resp')+'<div class="card"><h3>Copia de seguridad</h3><p class="muted">Se hace sola una vez por día, cuando entrás a la app. Guarda en tu Drive los eventos, Gestión y Finanzas (no las fotos, que ya están en Drive). Quedan las últimas 60. La planilla .csv se abre con Excel o Google Sheets.</p><div id="s_resp"></div></div></div>'+
-    paneOpen('s','ipad')+'<div class="card"><h3>Cómo usarlo en el iPad</h3><p class="muted">1) Abrí la cabina desde “Abrir cabina iPad”. 2) Safari → Compartir → Agregar a pantalla de inicio. 3) Ajustes del iPad → Accesibilidad → Acceso guiado, para que los invitados no salgan de la app. Para salir de la cabina: tocá 5 veces el logo.</p>'+
-    '<p class="muted">Link del panel: '+esc(s.base)+'</p></div></div>';
+    paneOpen('s','ipad')+'<div class="card"><h3>Cómo usarlo en el iPad</h3><p class="muted">1) Abrí el evento desde “Abrir cabina”. 2) Safari → Compartir → Agregar a pantalla de inicio. 3) Ajustes del iPad → Accesibilidad → Acceso guiado, para que los invitados no salgan de la app. Para salir de la cabina: tocá 5 veces el logo.</p>'+
+    '<p class="muted">Link de la app: '+esc(BOOT.base)+'</p></div></div>';
 }
 /* panel del evento en vivo: lo que hace falta mirar y tocar durante la fiesta */
 function viewLive(){if(isOp())return '<h2 style="margin:0 0 12px">'+esc(evNom(A.editing))+'</h2><div id="f_op" style="margin-bottom:14px"></div><div id="live">'+liveHtml()+'</div>';return '<h2 style="margin:0 0 12px">'+esc(evNom(A.editing))+'</h2><div id="live">'+liveHtml()+'</div><h3 class="sech">💼 Gestión</h3><div id="f_gsum"></div><h3 class="sech">📊 Resumen</h3><div id="f_res" class="notouch"></div>'}
@@ -4123,7 +4123,7 @@ function checkOpen(ev){
   d.querySelector('#chkx').onclick=end;d.querySelector('#chkr').onclick=run;document.body.appendChild(d);run();
 }
 /* aviso cuando se publico una version nueva: el telefono puede quedarse con la pagina vieja */
-var BUILD='9d3685b61d50';
+var BUILD='119fda809542';
 function verCheck(){
   if(!BOOT.api||BOOT.v!=='home'||$('#vernew')||document.hidden||navigator.onLine===false)return;
   fetch(BOOT.base+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
